@@ -14,6 +14,12 @@ from fastapi.templating import Jinja2Templates
 from starlette.background import BackgroundTask
 
 from src.app_service import AppServiceError, generate_from_user_input
+from src.prom_contract import (
+    MAX_SEARCH_QUERIES_LENGTH,
+    MAX_SEARCH_QUERY_WORD_LENGTH,
+    POSITION_TITLE_INPUT_MAX_LENGTH,
+    POSITION_TITLE_UKR_INPUT_MAX_LENGTH,
+)
 from src.settings import AppSettings, load_settings
 
 
@@ -187,6 +193,10 @@ def _render_form(
             "position_title_ukr": position_title_ukr,
             "search_queries_uk": search_queries_uk,
             "search_queries_ru": search_queries_ru,
+            "position_title_maxlength": POSITION_TITLE_INPUT_MAX_LENGTH,
+            "position_title_ukr_maxlength": POSITION_TITLE_UKR_INPUT_MAX_LENGTH,
+            "max_search_queries_length": MAX_SEARCH_QUERIES_LENGTH,
+            "max_search_query_word_length": MAX_SEARCH_QUERY_WORD_LENGTH,
         },
         status_code=status_code,
     )

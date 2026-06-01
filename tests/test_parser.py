@@ -2,9 +2,11 @@ import sys
 import unittest
 from pathlib import Path
 
+import httpx
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.parser.modniy_shopping import parse_product_html
+from src.parser.modniy_shopping import FetchError, fetch_html, parse_product_html
 
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -56,6 +58,24 @@ class ModniyShoppingParserTests(unittest.TestCase):
             with self.subTest(product_id=product_id):
                 product = self.parse_fixture(product_id)
                 self.assertEqual([item.ua_size for item in product.size_table], sizes)
+
+    def test_fetch_html_raises_clear_error_for_http_status_failure(self):
+        def handler(request):
+            return httpx.Response(503, request=request, text="Service unavailable")
+
+        transport = httpx.MockTransport(handler)
+
+        with self.assertRaisesRegex(FetchError, "HTTP 503"):
+            fetch_html("https://modniy-shopping.com.ua/ua/p1-product.html", transport=transport)
+
+    def test_fetch_html_raises_clear_error_for_timeout(self):
+        def handler(request):
+            raise httpx.TimeoutException("timed out", request=request)
+
+        transport = httpx.MockTransport(handler)
+
+        with self.assertRaisesRegex(FetchError, "timed out"):
+            fetch_html("https://modniy-shopping.com.ua/ua/p1-product.html", transport=transport)
 
 
 if __name__ == "__main__":

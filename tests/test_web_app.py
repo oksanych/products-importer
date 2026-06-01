@@ -9,11 +9,18 @@ from fastapi.testclient import TestClient
 
 import web_app
 from src.app_service import GeneratedFile
+from src.prom_contract import (
+    MAX_SEARCH_QUERIES_LENGTH,
+    MAX_SEARCH_QUERY_WORD_LENGTH,
+    POSITION_TITLE_INPUT_MAX_LENGTH,
+    POSITION_TITLE_UKR_INPUT_MAX_LENGTH,
+)
 from src.settings import AppSettings
 
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "templates" / "export-template.xlsx"
+IMPORTER_JS = ROOT / "static" / "importer.js"
 
 
 class WebAppTests(unittest.TestCase):
@@ -32,17 +39,19 @@ class WebAppTests(unittest.TestCase):
         self.assertIn('name="search_queries_uk"', response.text)
         self.assertIn('name="search_queries_ru"', response.text)
         self.assertIn('data-tags-input', response.text)
-        self.assertIn('name="position_title"\n            type="text"\n            maxlength="107"', response.text)
-        self.assertIn('name="position_title_ukr"\n            type="text"\n            maxlength="127"', response.text)
+        self.assertIn(
+            f'name="position_title"\n            type="text"\n            maxlength="{POSITION_TITLE_INPUT_MAX_LENGTH}"',
+            response.text,
+        )
+        self.assertIn(
+            f'name="position_title_ukr"\n            type="text"\n            maxlength="{POSITION_TITLE_UKR_INPUT_MAX_LENGTH}"',
+            response.text,
+        )
         self.assertIn("data-message", response.text)
-        self.assertIn("X-Requested-With", response.text)
-        self.assertIn("clearGeneratedFormFields", response.text)
-        self.assertIn('form.elements.namedItem("product_url").value = ""', response.text)
-        self.assertIn('form.elements.namedItem("color_id").value = ""', response.text)
-        self.assertIn('form.elements.namedItem("import_price").value = ""', response.text)
-        self.assertIn('form.elements.namedItem("position_title").value = ""', response.text)
-        self.assertIn('form.elements.namedItem("position_title_ukr").value = ""', response.text)
-        self.assertIn('form.dispatchEvent(new Event("reset-tags"))', response.text)
+        self.assertIn(f'data-max-search-queries-length="{MAX_SEARCH_QUERIES_LENGTH}"', response.text)
+        self.assertIn(f'data-max-search-query-word-length="{MAX_SEARCH_QUERY_WORD_LENGTH}"', response.text)
+        self.assertIn('<script src="http://testserver/static/importer.js" defer></script>', response.text)
+        self.assertNotIn("const form = document.querySelector", response.text)
         self.assertIn("Назва позиції (UA)", response.text)
         self.assertIn("Назва позиції (RU)", response.text)
         self.assertLess(response.text.index("Назва позиції (UA)"), response.text.index("Назва позиції (RU)"))
@@ -55,6 +64,7 @@ class WebAppTests(unittest.TestCase):
 
     def test_index_renders_tags_input_ui_helpers(self):
         response = self.client.get("/")
+        script = IMPORTER_JS.read_text(encoding="utf-8")
 
         self.assertEqual(response.status_code, 200)
         self.assertIn('class="tags-field"', response.text)
@@ -64,22 +74,38 @@ class WebAppTests(unittest.TestCase):
         self.assertNotIn("Пошукові запити (Російська)", response.text)
         self.assertNotIn("Enter или запятая", response.text)
         self.assertGreaterEqual(
-            response.text.count("Enter або кома — додати тег. Максимум 1024 символи загалом, кожне слово до 50 символів."),
+            response.text.count(
+                f"Enter або кома — додати тег. Максимум {MAX_SEARCH_QUERIES_LENGTH} символи загалом, "
+                f"кожне слово до {MAX_SEARCH_QUERY_WORD_LENGTH} символів."
+            ),
             2,
         )
-        self.assertIn('class="tags-field__counter" data-tags-counter>0 / 1024</span>', response.text)
+        self.assertIn(
+            f'class="tags-field__counter" data-tags-counter>0 / {MAX_SEARCH_QUERIES_LENGTH}</span>',
+            response.text,
+        )
         self.assertIn('data-tags-error-target="search_queries_uk_error"', response.text)
         self.assertIn('data-tags-error-target="search_queries_ru_error"', response.text)
         self.assertIn('id="search_queries_uk_hint"', response.text)
         self.assertIn('id="search_queries_uk_error" data-tags-error hidden', response.text)
         self.assertIn('aria-describedby="search_queries_uk_hint search_queries_uk_error"', response.text)
-        self.assertIn('className = "tags-input__tag-text"', response.text)
-        self.assertIn('event.stopPropagation();', response.text)
-        self.assertIn('input.focus();', response.text)
-        self.assertIn(r"replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu", response.text)
-        self.assertIn('setError(`Слово "${longWord}" довше за 50 символів.`);', response.text)
-        self.assertIn('setError("Загальна довжина пошукових запитів перевищує 1024 символи.");', response.text)
-        self.assertIn('input.addEventListener("input"', response.text)
+        self.assertIn('className = "tags-input__tag-text"', script)
+        self.assertIn('event.stopPropagation();', script)
+        self.assertIn('input.focus();', script)
+        self.assertIn(r"replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu", script)
+        self.assertIn(
+            'setError(`Слово "${longWord}" довше за ${maxSearchQueryWordLength} символів.`);',
+            script,
+        )
+        self.assertIn(
+            'setError(`Загальна довжина пошукових запитів перевищує ${maxSearchQueriesLength} символи.`);',
+            script,
+        )
+        self.assertIn('input.addEventListener("input"', script)
+        self.assertIn("X-Requested-With", script)
+        self.assertIn("clearGeneratedFormFields", script)
+        self.assertIn('form.elements.namedItem("product_url").value = ""', script)
+        self.assertIn('form.dispatchEvent(new Event("reset-tags"))', script)
 
     def test_invalid_generate_returns_400_with_html_friendly_message(self):
         response = self.client.post(

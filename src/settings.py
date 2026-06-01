@@ -7,14 +7,19 @@ from typing import Mapping
 
 from openpyxl import load_workbook
 
+from src.prom_contract import (
+    EXPECTED_GROUP_ROW,
+    GROUP_NAME,
+    GROUP_NUMBER,
+    GROUP_SHEET,
+    PRODUCT_SHEET,
+    PROM_PRODUCT_COLUMN_COUNT,
+    REQUIRED_PROM_SHEETS,
+)
 
 DEFAULT_TEMPLATE_PATH = Path("templates/export-template.xlsx")
 DEFAULT_LOCAL_OUTPUT_ROOT = Path("output/generated-files/ui-runs")
 DEFAULT_PRODUCTION_OUTPUT_ROOT = Path("/tmp/products-importer")
-REQUIRED_PROM_SHEETS = {
-    "Export Products Sheet",
-    "Export Groups Sheet",
-}
 
 
 @dataclass(frozen=True)
@@ -87,8 +92,44 @@ def validate_template_path(template_path: Path) -> None:
             raise ValueError(
                 f"Template file is missing required Prom.ua sheets: {sorted(missing_sheets)}"
             )
+        _validate_product_sheet(workbook[PRODUCT_SHEET])
+        _validate_group_sheet(workbook[GROUP_SHEET])
     finally:
         workbook.close()
+
+
+def _validate_product_sheet(sheet) -> None:
+    headers = [cell.value for cell in sheet[1]]
+    if len(headers) != PROM_PRODUCT_COLUMN_COUNT:
+        raise ValueError(
+            f"Template Export Products Sheet must contain {PROM_PRODUCT_COLUMN_COUNT} product columns"
+        )
+    if sheet.max_row != 1:
+        raise ValueError("Template Export Products Sheet must contain only the header row")
+
+
+def _validate_group_sheet(sheet) -> None:
+    if sheet.max_row != 2:
+        raise ValueError(
+            f"Template Export Groups Sheet must keep only {GROUP_NUMBER} / {GROUP_NAME}"
+        )
+
+    headers = [cell.value for cell in sheet[1]]
+    header_to_index = {header: index + 1 for index, header in enumerate(headers) if header}
+    missing_headers = [header for header in EXPECTED_GROUP_ROW if header not in header_to_index]
+    if missing_headers:
+        raise ValueError(
+            f"Template Export Groups Sheet is missing expected group columns: {missing_headers}"
+        )
+
+    actual_group = {
+        header: sheet.cell(2, header_to_index[header]).value
+        for header in EXPECTED_GROUP_ROW
+    }
+    if actual_group != EXPECTED_GROUP_ROW:
+        raise ValueError(
+            f"Template Export Groups Sheet must keep only {GROUP_NUMBER} / {GROUP_NAME}"
+        )
 
 
 def _env_string(source: Mapping[str, str], key: str, default: str) -> str:

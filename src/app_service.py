@@ -16,6 +16,12 @@ from src.normalizer.title import (
     validate_position_title,
     validate_position_title_ukr,
 )
+from src.prom_contract import (
+    MAX_SEARCH_QUERIES_LENGTH,
+    MAX_SEARCH_QUERY_WORD_LENGTH,
+    POSITION_TITLE_MAX_LENGTH,
+    POSITION_TITLE_UKR_MAX_LENGTH,
+)
 
 
 ALLOWED_HOST = "modniy-shopping.com.ua"
@@ -24,15 +30,21 @@ DEFAULT_OUTPUT_ROOT = Path("output/generated-files/ui-runs")
 WRONG_DOMAIN_MESSAGE = "Вставте посилання на товар з modniy-shopping.com.ua."
 INVALID_COLOR_ID_MESSAGE = "Код кольору має складатися рівно з 2 цифр, наприклад 65."
 INVALID_IMPORT_PRICE_MESSAGE = "Ціна має бути цілим числом у гривнях, наприклад 1000."
-INVALID_POSITION_TITLE_MESSAGE = "Назва позиції має бути заповнена і не довша за 110 символів з урахуванням розміру."
-INVALID_POSITION_TITLE_UKR_MESSAGE = "Назва позиції українською має бути заповнена і не довша за 130 символів з урахуванням розміру."
+INVALID_POSITION_TITLE_MESSAGE = (
+    f"Назва позиції має бути заповнена і не довша за {POSITION_TITLE_MAX_LENGTH} символів "
+    "з урахуванням розміру."
+)
+INVALID_POSITION_TITLE_UKR_MESSAGE = (
+    f"Назва позиції українською має бути заповнена і не довша за {POSITION_TITLE_UKR_MAX_LENGTH} символів "
+    "з урахуванням розміру."
+)
 INVALID_SEARCH_QUERIES_UK_MESSAGE = (
-    "Пошукові запити українською мають бути до 1024 символів. "
-    "Кожне слово — до 50 символів."
+    f"Пошукові запити українською мають бути до {MAX_SEARCH_QUERIES_LENGTH} символів. "
+    f"Кожне слово — до {MAX_SEARCH_QUERY_WORD_LENGTH} символів."
 )
 INVALID_SEARCH_QUERIES_RU_MESSAGE = (
-    "Пошукові запити російською мають бути до 1024 символів. "
-    "Кожне слово — до 50 символів."
+    f"Пошукові запити російською мають бути до {MAX_SEARCH_QUERIES_LENGTH} символів. "
+    f"Кожне слово — до {MAX_SEARCH_QUERY_WORD_LENGTH} символів."
 )
 GENERATION_FAILED_MESSAGE = "Не вдалося згенерувати файл. Перевірте посилання або спробуйте інший товар."
 

@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Sequence
 
 from openpyxl import load_workbook
 
+from src.prom_contract import PRODUCT_SHEET
+from src.xlsx.types import Characteristic, XlsxRow
 
-PRODUCT_SHEET = "Export Products Sheet"
 
-
-def write_xlsx_from_template(template_path: str, rows: list[dict], output_dir: str) -> str:
+def write_xlsx_from_template(template_path: str, rows: Sequence[XlsxRow], output_dir: str) -> str:
     if not rows:
         raise ValueError("No rows to write")
 
@@ -33,7 +34,7 @@ def write_xlsx_from_template(template_path: str, rows: list[dict], output_dir: s
     return str(output)
 
 
-def _fill_characteristics(sheet, row_number: int, headers: list[str], characteristics: list[tuple[str, str, str]]) -> None:
+def _fill_characteristics(sheet, row_number: int, headers: list[str], characteristics: list[Characteristic]) -> None:
     char_columns = [index + 1 for index, header in enumerate(headers) if header == "Назва_Характеристики"]
     for index, (name, unit, value) in enumerate(characteristics):
         if index >= len(char_columns):
@@ -42,4 +43,3 @@ def _fill_characteristics(sheet, row_number: int, headers: list[str], characteri
         sheet.cell(row=row_number, column=column).value = name or None
         sheet.cell(row=row_number, column=column + 1).value = unit or None
         sheet.cell(row=row_number, column=column + 2).value = value or None
-

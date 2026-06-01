@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import re
 
+from src.prom_contract import POSITION_TITLE_MAX_LENGTH, POSITION_TITLE_UKR_MAX_LENGTH
 
-POSITION_TITLE_MAX_LENGTH = 110
-POSITION_TITLE_UKR_MAX_LENGTH = 130
 POSITION_TITLE_PARAMETER_ERROR = (
     "Check position title parameter: --position-title is required and Назва_позиції "
     "must be 110 characters or less after appending size"

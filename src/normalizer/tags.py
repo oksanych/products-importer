@@ -3,9 +3,7 @@ from __future__ import annotations
 import json
 import re
 
-
-MAX_SEARCH_QUERIES_LENGTH = 1024
-MAX_SEARCH_QUERY_WORD_LENGTH = 50
+from src.prom_contract import MAX_SEARCH_QUERIES_LENGTH, MAX_SEARCH_QUERY_WORD_LENGTH
 
 
 class TagsValidationError(ValueError):

@@ -2,27 +2,41 @@ from __future__ import annotations
 
 import json
 import re
-import urllib.request
 from html import unescape
 
+import httpx
 from lxml import html as lxml_html
 
 from src.models.product import Product, SizeVariant
 
 
-def fetch_html(url: str, timeout: int = 30) -> str:
-    request = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": (
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/123.0 Safari/537.36"
-            )
-        },
-    )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read().decode(response.headers.get_content_charset() or "utf-8", errors="replace")
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/123.0 Safari/537.36"
+)
+
+
+class FetchError(RuntimeError):
+    pass
+
+
+def fetch_html(url: str, timeout: int = 30, transport: httpx.BaseTransport | None = None) -> str:
+    try:
+        with httpx.Client(timeout=timeout, follow_redirects=True, transport=transport) as client:
+            response = client.get(url, headers={"User-Agent": USER_AGENT})
+            response.raise_for_status()
+            return response.text
+    except httpx.HTTPStatusError as error:
+        raise FetchError(
+            f"Failed to fetch product page: HTTP {error.response.status_code}"
+        ) from error
+    except httpx.TimeoutException as error:
+        raise FetchError("Failed to fetch product page: timed out") from error
+    except httpx.RequestError as error:
+        raise FetchError(
+            f"Failed to fetch product page: {error.__class__.__name__}"
+        ) from error
 
 
 def parse_product_page(url: str) -> Product:
