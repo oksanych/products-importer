@@ -48,6 +48,13 @@ python3 generate_import.py "<product-url>" --from-html fixtures/modniy_306463791
 - Do not change `Ідентифікатор_товару` format without checking Prom documentation.
 - For new products, keep `Унікальний_ідентифікатор` empty.
 - Variant grouping must use one changing characteristic: `Розмір жіночого одягу (UA)`.
+- Keep local/dev UI usable without Basic Auth by default.
+- Keep production deployment safe:
+  - `IMPORTER_ENV=production` must require Basic Auth credentials.
+  - `IMPORTER_AUTH_DISABLED=true` must not be allowed in production.
+  - `/healthz` must stay unauthenticated.
+  - Production docs endpoints must stay disabled.
+  - Production generated XLSX files must stay temporary under `/tmp/products-importer`.
 
 ## Verification
 

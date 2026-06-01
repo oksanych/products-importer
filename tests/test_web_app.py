@@ -1,12 +1,19 @@
 import tempfile
 import unittest
+from base64 import b64encode
 from pathlib import Path
+from typing import Optional
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 import web_app
 from src.app_service import GeneratedFile
+from src.settings import AppSettings
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TEMPLATE = ROOT / "templates" / "export-template.xlsx"
 
 
 class WebAppTests(unittest.TestCase):
@@ -149,7 +156,207 @@ class WebAppTests(unittest.TestCase):
             "Купальник жіночий",
             search_queries_uk_raw='["купальник жіночий"]',
             search_queries_ru_raw='["купальник женский"]',
+            output_root=web_app.app.state.settings.output_root,
+            template_path=web_app.app.state.settings.template_path,
         )
+
+    def test_healthz_does_not_require_auth_in_production(self):
+        client = TestClient(_production_app())
+
+        response = client.get("/healthz")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"ok": True})
+
+    def test_production_routes_require_basic_auth(self):
+        client = TestClient(_production_app())
+
+        response = client.get("/")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.headers["www-authenticate"], "Basic")
+
+    def test_production_generate_requires_basic_auth(self):
+        client = TestClient(_production_app())
+
+        response = client.post("/generate", data=_valid_generate_form())
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.headers["www-authenticate"], "Basic")
+
+    def test_valid_basic_auth_allows_production_index(self):
+        client = TestClient(_production_app())
+
+        response = client.get("/", headers=_basic_auth_header("admin", "secret"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('name="product_url"', response.text)
+
+    def test_wrong_basic_auth_returns_401(self):
+        client = TestClient(_production_app())
+
+        response = client.get("/", headers=_basic_auth_header("admin", "wrong"))
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.headers["www-authenticate"], "Basic")
+
+    def test_docs_are_disabled_in_production(self):
+        client = TestClient(_production_app())
+
+        self.assertEqual(client.get("/docs", headers=_basic_auth_header("admin", "secret")).status_code, 404)
+        self.assertEqual(client.get("/redoc", headers=_basic_auth_header("admin", "secret")).status_code, 404)
+        self.assertEqual(client.get("/openapi.json", headers=_basic_auth_header("admin", "secret")).status_code, 404)
+
+    def test_production_generate_passes_output_root_template_and_preserves_fields(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_root = Path(tmpdir) / "render-output"
+            app = _production_app(output_root=output_root)
+            client = TestClient(app)
+            output_path = output_root / "run-id" / "import-products-3064637917.xlsx"
+            output_path.parent.mkdir(parents=True)
+            output_path.write_bytes(b"xlsx-data")
+
+            with patch(
+                "web_app.generate_from_user_input",
+                return_value=GeneratedFile(
+                    path=output_path,
+                    filename=output_path.name,
+                    cleanup_dir=output_path.parent,
+                ),
+            ) as service:
+                response = client.post(
+                    "/generate",
+                    headers=_basic_auth_header("admin", "secret"),
+                    data={
+                        "product_url": "https://modniy-shopping.com.ua/ua/p3064637917-product.html",
+                        "color_id": "65",
+                        "import_price": "1000",
+                        "position_title": "Купальник жіночий",
+                        "position_title_ukr": "Купальник жіночий",
+                        "search_queries_uk": '["купальник жіночий"]',
+                        "search_queries_ru": '["купальник женский"]',
+                    },
+                )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"xlsx-data")
+        service.assert_called_once_with(
+            "https://modniy-shopping.com.ua/ua/p3064637917-product.html",
+            "65",
+            "1000",
+            "Купальник жіночий",
+            "Купальник жіночий",
+            search_queries_uk_raw='["купальник жіночий"]',
+            search_queries_ru_raw='["купальник женский"]',
+            output_root=output_root,
+            template_path=TEMPLATE,
+        )
+
+    def test_cleanup_removes_run_directory_after_download_when_enabled(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_root = Path(tmpdir) / "render-output"
+            run_dir = output_root / "run-id"
+            run_dir.mkdir(parents=True)
+            output_path = run_dir / "import-products-3064637917.xlsx"
+            output_path.write_bytes(b"xlsx-data")
+            client = TestClient(_production_app(output_root=output_root, cleanup_downloads=True))
+
+            with patch(
+                "web_app.generate_from_user_input",
+                return_value=GeneratedFile(
+                    path=output_path,
+                    filename=output_path.name,
+                    cleanup_dir=run_dir,
+                ),
+            ):
+                response = client.post(
+                    "/generate",
+                    headers=_basic_auth_header("admin", "secret"),
+                    data=_valid_generate_form(),
+                )
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.content, b"xlsx-data")
+            self.assertFalse(run_dir.exists())
+
+    def test_cleanup_is_not_attached_when_disabled(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_root = Path(tmpdir) / "render-output"
+            run_dir = output_root / "run-id"
+            run_dir.mkdir(parents=True)
+            output_path = run_dir / "import-products-3064637917.xlsx"
+            output_path.write_bytes(b"xlsx-data")
+            client = TestClient(_production_app(output_root=output_root, cleanup_downloads=False))
+
+            with patch(
+                "web_app.generate_from_user_input",
+                return_value=GeneratedFile(
+                    path=output_path,
+                    filename=output_path.name,
+                    cleanup_dir=run_dir,
+                ),
+            ):
+                response = client.post(
+                    "/generate",
+                    headers=_basic_auth_header("admin", "secret"),
+                    data=_valid_generate_form(),
+                )
+
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(run_dir.exists())
+
+    def test_safe_cleanup_refuses_to_delete_output_root(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_root = Path(tmpdir) / "render-output"
+            output_root.mkdir()
+
+            with self.assertLogs("web_app", level="WARNING"):
+                web_app.safe_cleanup_dir(output_root, output_root)
+
+            self.assertTrue(output_root.exists())
+
+    def test_safe_cleanup_refuses_to_delete_path_outside_output_root(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            output_root = base / "render-output"
+            outside_dir = base / "outside"
+            output_root.mkdir()
+            outside_dir.mkdir()
+
+            with self.assertLogs("web_app", level="WARNING"):
+                web_app.safe_cleanup_dir(outside_dir, output_root)
+
+            self.assertTrue(outside_dir.exists())
+
+
+def _production_app(output_root: Optional[Path] = None, cleanup_downloads: bool = True):
+    settings = AppSettings(
+        env="production",
+        auth_disabled=False,
+        username="admin",
+        password="secret",
+        output_root=output_root or Path("/tmp/products-importer"),
+        template_path=TEMPLATE,
+        cleanup_downloads=cleanup_downloads,
+    )
+    return web_app.create_app(settings)
+
+
+def _basic_auth_header(username: str, password: str) -> dict[str, str]:
+    token = b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
+    return {"Authorization": f"Basic {token}"}
+
+
+def _valid_generate_form() -> dict[str, str]:
+    return {
+        "product_url": "https://modniy-shopping.com.ua/ua/p3064637917-product.html",
+        "color_id": "65",
+        "import_price": "1000",
+        "position_title": "Купальник жіночий",
+        "position_title_ukr": "Купальник жіночий",
+        "search_queries_uk": "[]",
+        "search_queries_ru": "[]",
+    }
 
 
 if __name__ == "__main__":

@@ -102,6 +102,44 @@ rm -rf output/generated-files/ui-runs/*
 
 These files are generated artifacts and are ignored by git.
 
+## Production Deployment
+
+The app can run as a Render Python Web Service using `render.yaml`.
+
+Production is enabled with:
+
+```text
+IMPORTER_ENV=production
+```
+
+In production:
+
+- Basic Auth is required for `/` and `/generate`;
+- `/healthz` stays public for Render health checks;
+- `/docs`, `/redoc`, and `/openapi.json` are disabled;
+- generated XLSX files are written under `/tmp/products-importer`;
+- each per-request temporary directory is deleted after the download response.
+
+Required Render secret environment variables:
+
+```text
+IMPORTER_USERNAME=<admin username>
+IMPORTER_PASSWORD=<admin password>
+```
+
+These values must be set in Render Dashboard, not committed to git.
+
+Local development keeps auth disabled by default. To test production settings locally:
+
+```bash
+IMPORTER_ENV=production \
+IMPORTER_USERNAME=admin \
+IMPORTER_PASSWORD=secret \
+IMPORTER_OUTPUT_ROOT=/tmp/products-importer \
+IMPORTER_CLEANUP_DOWNLOADS=true \
+python3 -m uvicorn web_app:app --host 127.0.0.1 --port 8000
+```
+
 ## Fixture Testing
 
 Generate from a local fixture without fetching the live page:

@@ -43,6 +43,7 @@ logger = logging.getLogger(__name__)
 class GeneratedFile:
     path: Path
     filename: str
+    cleanup_dir: Path | None = None
 
 
 class AppServiceError(Exception):
@@ -106,7 +107,7 @@ def generate_from_user_input(
         logger.exception("Failed to generate XLSX for UI request: %s", trimmed_url)
         raise GenerationError(GENERATION_FAILED_MESSAGE) from error
 
-    return GeneratedFile(path=output_path, filename=output_path.name)
+    return GeneratedFile(path=output_path, filename=output_path.name, cleanup_dir=run_dir)
 
 
 def _validate_color_id_for_ui(color_id: str) -> str:

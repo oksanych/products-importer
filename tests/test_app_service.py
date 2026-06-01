@@ -186,6 +186,34 @@ class AppServiceTests(unittest.TestCase):
 
         self.assertEqual(calls, [(None, None)])
 
+    def test_returns_cleanup_dir_metadata_for_unique_output_dir(self):
+        def fake_generator(
+            product_url,
+            template_path,
+            output_dir,
+            *,
+            color_id,
+            price_override,
+            position_title,
+            position_title_ukr,
+            search_queries_uk,
+            search_queries_ru,
+        ):
+            return str(Path(output_dir) / "import-products-3064637917.xlsx")
+
+        result = generate_from_user_input(
+            "https://modniy-shopping.com.ua/ua/p3064637917-product.html",
+            "65",
+            "1000",
+            "Купальник жіночий",
+            "Купальник жіночий",
+            output_root="output-test",
+            generator=fake_generator,
+        )
+
+        self.assertEqual(result.cleanup_dir, result.path.parent)
+        self.assertEqual(result.cleanup_dir.parent, Path("output-test"))
+
     def test_rejects_invalid_ukrainian_search_queries(self):
         with self.assertRaises(InputValidationError) as context:
             generate_from_user_input(
