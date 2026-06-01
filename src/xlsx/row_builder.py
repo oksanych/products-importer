@@ -4,7 +4,8 @@ import zlib
 
 from src.models.product import Product, SizeVariant
 from src.normalizer.sku import format_product_code
-from src.normalizer.text import build_description, search_queries, title_for_size
+from src.normalizer.tags import join_tags
+from src.normalizer.text import build_description, search_queries
 from src.normalizer.title import position_title_for_size, position_title_ukr_for_size
 
 
@@ -26,14 +27,18 @@ def build_xlsx_rows(
     position_title: str,
     position_title_ukr: str,
     price_override: int | None = None,
+    search_queries_uk: list[str] | None = None,
+    search_queries_ru: list[str] | None = None,
 ) -> list[dict]:
     rows = []
-    group_id = str(numeric_crc32_group_id(product.product_id))
+    group_id = numeric_crc32_group_id(product.product_id)
     images = ", ".join(product.images)
     description_uk = build_description(product, "uk")
     description_ru = build_description(product, "ru")
     product_code = format_product_code(product.sku, color_id)
     price = price_override if price_override is not None else product.price
+    search_queries_ru_value = join_tags(search_queries_ru) if search_queries_ru is not None else search_queries(product, "ru")
+    search_queries_uk_value = join_tags(search_queries_uk) if search_queries_uk is not None else search_queries(product, "uk")
 
     for size in product.size_table:
         row = {
@@ -42,8 +47,8 @@ def build_xlsx_rows(
             "Код_товару": product_code,
             "Назва_позиції": position_title_for_size(position_title, size.ua_size),
             "Назва_позиції_укр": position_title_ukr_for_size(position_title_ukr, size.ua_size),
-            "Пошукові_запити": search_queries(product, "ru"),
-            "Пошукові_запити_укр": search_queries(product, "uk"),
+            "Пошукові_запити": search_queries_ru_value,
+            "Пошукові_запити_укр": search_queries_uk_value,
             "Опис": description_ru,
             "Опис_укр": description_uk,
             "Тип_товару": "r",

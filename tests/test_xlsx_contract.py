@@ -59,7 +59,7 @@ class XlsxContractTests(unittest.TestCase):
         group_id = numeric_crc32_group_id("3064637917")
         self.assertTrue(0 < group_id <= 999_999_999)
         self.assertEqual({row["Код_товару"] for row in rows}, {"MS2512265"})
-        self.assertEqual({row["ID_групи_різновидів"] for row in rows}, {str(group_id)})
+        self.assertEqual({row["ID_групи_різновидів"] for row in rows}, {group_id})
         self.assertEqual({row["Унікальний_ідентифікатор"] for row in rows}, {""})
         self.assertEqual(len({row["Ідентифікатор_товару"] for row in rows}), 5)
         self.assertEqual(rows[0]["Ідентифікатор_товару"], "modniy-3064637917-48")
@@ -104,6 +104,68 @@ class XlsxContractTests(unittest.TestCase):
         ]
         self.assertEqual(size_values, ["48", "50", "52", "54", "56"])
 
+    def test_builds_rows_with_custom_search_queries_for_both_languages(self):
+        html = (FIXTURES / "modniy_3064637917.html").read_text(encoding="utf-8")
+        product = parse_product_html(html, "https://modniy-shopping.com.ua/ua/p3064637917-product.html")
+        rows = build_xlsx_rows(
+            product,
+            color_id="65",
+            position_title="Купальник женский черный",
+            position_title_ukr="Купальник жіночий чорний",
+            price_override=1000,
+            search_queries_uk=["купальник жіночий", "купальник 52"],
+            search_queries_ru=["купальник женский", "купальник 52"],
+        )
+
+        self.assertEqual({row["Пошукові_запити_укр"] for row in rows}, {"купальник жіночий, купальник 52"})
+        self.assertEqual({row["Пошукові_запити"] for row in rows}, {"купальник женский, купальник 52"})
+
+    def test_builds_rows_with_only_ukrainian_search_queries_override(self):
+        html = (FIXTURES / "modniy_3064637917.html").read_text(encoding="utf-8")
+        product = parse_product_html(html, "https://modniy-shopping.com.ua/ua/p3064637917-product.html")
+        rows = build_xlsx_rows(
+            product,
+            color_id="65",
+            position_title="Купальник женский черный",
+            position_title_ukr="Купальник жіночий чорний",
+            price_override=1000,
+            search_queries_uk=["купальник жіночий"],
+        )
+
+        self.assertEqual({row["Пошукові_запити_укр"] for row in rows}, {"купальник жіночий"})
+        self.assertTrue(rows[0]["Пошукові_запити"])
+        self.assertNotEqual(rows[0]["Пошукові_запити"], "купальник жіночий")
+
+    def test_builds_rows_with_only_russian_search_queries_override(self):
+        html = (FIXTURES / "modniy_3064637917.html").read_text(encoding="utf-8")
+        product = parse_product_html(html, "https://modniy-shopping.com.ua/ua/p3064637917-product.html")
+        rows = build_xlsx_rows(
+            product,
+            color_id="65",
+            position_title="Купальник женский черный",
+            position_title_ukr="Купальник жіночий чорний",
+            price_override=1000,
+            search_queries_ru=["купальник женский"],
+        )
+
+        self.assertTrue(rows[0]["Пошукові_запити_укр"])
+        self.assertNotEqual(rows[0]["Пошукові_запити_укр"], "купальник женский")
+        self.assertEqual({row["Пошукові_запити"] for row in rows}, {"купальник женский"})
+
+    def test_builds_rows_with_auto_generated_search_queries_when_not_overridden(self):
+        html = (FIXTURES / "modniy_3064637917.html").read_text(encoding="utf-8")
+        product = parse_product_html(html, "https://modniy-shopping.com.ua/ua/p3064637917-product.html")
+        rows = build_xlsx_rows(
+            product,
+            color_id="65",
+            position_title="Купальник женский черный",
+            position_title_ukr="Купальник жіночий чорний",
+            price_override=1000,
+        )
+
+        self.assertTrue(rows[0]["Пошукові_запити"])
+        self.assertTrue(rows[0]["Пошукові_запити_укр"])
+
     def test_writes_xlsx_without_breaking_template_contract(self):
         html = (FIXTURES / "modniy_2999460479.html").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -135,11 +197,14 @@ class XlsxContractTests(unittest.TestCase):
             min_wholesale_col = header_to_index["Мінімальне_замовлення_опт"]
 
             variant_group_values = set()
+            variant_group_types = set()
             item_ids = set()
             for row_number in range(2, sheet.max_row + 1):
                 self.assertIsNone(sheet.cell(row_number, unique_id_col).value)
                 item_ids.add(sheet.cell(row_number, item_id_col).value)
-                variant_group_values.add(sheet.cell(row_number, variant_group_col).value)
+                variant_group_cell = sheet.cell(row_number, variant_group_col)
+                variant_group_values.add(variant_group_cell.value)
+                variant_group_types.add(variant_group_cell.data_type)
                 self.assertEqual(sheet.cell(row_number, group_number_col).value, 31935910)
                 self.assertEqual(sheet.cell(row_number, group_name_col).value, "Купальники")
                 self.assertEqual(sheet.cell(row_number, group_identifier_col).value, "31935910")
@@ -148,6 +213,7 @@ class XlsxContractTests(unittest.TestCase):
 
             self.assertEqual(len(item_ids), 5)
             self.assertEqual(len(variant_group_values), 1)
+            self.assertEqual(variant_group_types, {"n"})
 
             group_sheet = workbook["Export Groups Sheet"]
             group_headers = [cell.value for cell in group_sheet[1]]

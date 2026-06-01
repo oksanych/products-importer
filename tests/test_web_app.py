@@ -22,6 +22,9 @@ class WebAppTests(unittest.TestCase):
         self.assertIn('name="import_price"', response.text)
         self.assertIn('name="position_title"', response.text)
         self.assertIn('name="position_title_ukr"', response.text)
+        self.assertIn('name="search_queries_uk"', response.text)
+        self.assertIn('name="search_queries_ru"', response.text)
+        self.assertIn('data-tags-input', response.text)
         self.assertIn('name="position_title"\n            type="text"\n            maxlength="107"', response.text)
         self.assertIn('name="position_title_ukr"\n            type="text"\n            maxlength="127"', response.text)
         self.assertIn("data-message", response.text)
@@ -32,10 +35,44 @@ class WebAppTests(unittest.TestCase):
         self.assertIn('form.elements.namedItem("import_price").value = ""', response.text)
         self.assertIn('form.elements.namedItem("position_title").value = ""', response.text)
         self.assertIn('form.elements.namedItem("position_title_ukr").value = ""', response.text)
+        self.assertIn('form.dispatchEvent(new Event("reset-tags"))', response.text)
+        self.assertIn("Назва позиції (UA)", response.text)
+        self.assertIn("Назва позиції (RU)", response.text)
+        self.assertLess(response.text.index("Назва позиції (UA)"), response.text.index("Назва позиції (RU)"))
+        self.assertIn('placeholder="Купальник жіночий чорний"', response.text)
+        self.assertIn('placeholder="Купальник женский черный"', response.text)
         price_input = response.text[
             response.text.index('name="import_price"') : response.text.index("<button", response.text.index('name="import_price"'))
         ]
         self.assertNotIn("pattern=", price_input)
+
+    def test_index_renders_tags_input_ui_helpers(self):
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('class="tags-field"', response.text)
+        self.assertIn("Пошукові запити (UA)", response.text)
+        self.assertIn("Пошукові запити (RU)", response.text)
+        self.assertNotIn("Пошукові запити (Українська)", response.text)
+        self.assertNotIn("Пошукові запити (Російська)", response.text)
+        self.assertNotIn("Enter или запятая", response.text)
+        self.assertGreaterEqual(
+            response.text.count("Enter або кома — додати тег. Максимум 1024 символи загалом, кожне слово до 50 символів."),
+            2,
+        )
+        self.assertIn('class="tags-field__counter" data-tags-counter>0 / 1024</span>', response.text)
+        self.assertIn('data-tags-error-target="search_queries_uk_error"', response.text)
+        self.assertIn('data-tags-error-target="search_queries_ru_error"', response.text)
+        self.assertIn('id="search_queries_uk_hint"', response.text)
+        self.assertIn('id="search_queries_uk_error" data-tags-error hidden', response.text)
+        self.assertIn('aria-describedby="search_queries_uk_hint search_queries_uk_error"', response.text)
+        self.assertIn('className = "tags-input__tag-text"', response.text)
+        self.assertIn('event.stopPropagation();', response.text)
+        self.assertIn('input.focus();', response.text)
+        self.assertIn(r"replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu", response.text)
+        self.assertIn('setError(`Слово "${longWord}" довше за 50 символів.`);', response.text)
+        self.assertIn('setError("Загальна довжина пошукових запитів перевищує 1024 символи.");', response.text)
+        self.assertIn('input.addEventListener("input"', response.text)
 
     def test_invalid_generate_returns_400_with_html_friendly_message(self):
         response = self.client.post(
@@ -46,6 +83,8 @@ class WebAppTests(unittest.TestCase):
                 "import_price": "1000",
                 "position_title": "Купальник жіночий",
                 "position_title_ukr": "Купальник жіночий",
+                "search_queries_uk": '["купальник жіночий"]',
+                "search_queries_ru": '["купальник женский"]',
             },
         )
 
@@ -56,6 +95,8 @@ class WebAppTests(unittest.TestCase):
         self.assertIn('value="65"', response.text)
         self.assertIn('value="1000"', response.text)
         self.assertIn('value="Купальник жіночий"', response.text)
+        self.assertIn('value="[&#34;купальник жіночий&#34;]"', response.text)
+        self.assertIn('value="[&#34;купальник женский&#34;]"', response.text)
 
     def test_invalid_fetch_generate_returns_400_json_error(self):
         response = self.client.post(
@@ -91,6 +132,8 @@ class WebAppTests(unittest.TestCase):
                         "import_price": "1000",
                         "position_title": "Купальник жіночий",
                         "position_title_ukr": "Купальник жіночий",
+                        "search_queries_uk": '["купальник жіночий"]',
+                        "search_queries_ru": '["купальник женский"]',
                     },
                 )
 
@@ -104,6 +147,8 @@ class WebAppTests(unittest.TestCase):
             "1000",
             "Купальник жіночий",
             "Купальник жіночий",
+            search_queries_uk_raw='["купальник жіночий"]',
+            search_queries_ru_raw='["купальник женский"]',
         )
 
 
