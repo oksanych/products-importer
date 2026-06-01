@@ -120,6 +120,133 @@ input:focus {
   outline: 3px solid rgba(181, 139, 35, 0.2);
 }
 
+.tags-field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.tags-field__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tags-field__label {
+  margin: 0;
+}
+
+.tags-field__counter {
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.tags-input {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  background: #ffffff;
+  cursor: text;
+}
+
+.tags-input:focus-within {
+  border-color: var(--focus);
+  outline: 3px solid rgba(181, 139, 35, 0.2);
+}
+
+.tags-input.has-error {
+  border-color: var(--danger-border);
+  outline: 3px solid rgba(224, 161, 134, 0.2);
+}
+
+.tags-input__items {
+  display: contents;
+}
+
+.tags-input__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  border-radius: 999px;
+  padding: 5px 7px 5px 10px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 0.92rem;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.tags-input__tag-text {
+  overflow-wrap: anywhere;
+}
+
+.tags-input .tags-input__remove {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.18);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tags-input .tags-input__remove:hover,
+.tags-input .tags-input__remove:focus-visible {
+  background: rgba(255, 255, 255, 0.32);
+  outline: 2px solid rgba(255, 255, 255, 0.75);
+  outline-offset: 1px;
+}
+
+.tags-input__control {
+  flex: 1 1 180px;
+  min-width: 160px;
+  min-height: 32px;
+  margin: 0;
+  border: 0;
+  padding: 4px 6px;
+  color: var(--text);
+  font: inherit;
+  background: transparent;
+}
+
+.tags-input__control:focus {
+  border-color: transparent;
+  outline: none;
+}
+
+.tags-field__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.tags-field__error {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
 button {
   min-height: 48px;
   border: 0;
@@ -151,5 +278,15 @@ button:disabled {
 
   .tool-panel {
     padding: 22px;
+  }
+
+  .tags-field__header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .tags-input__control {
+    flex-basis: 100%;
   }
 }

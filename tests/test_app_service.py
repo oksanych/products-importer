@@ -7,6 +7,8 @@ from src.app_service import (
     INVALID_COLOR_ID_MESSAGE,
     INVALID_POSITION_TITLE_MESSAGE,
     INVALID_POSITION_TITLE_UKR_MESSAGE,
+    INVALID_SEARCH_QUERIES_RU_MESSAGE,
+    INVALID_SEARCH_QUERIES_UK_MESSAGE,
     WRONG_DOMAIN_MESSAGE,
     GenerationError,
     InputValidationError,
@@ -113,6 +115,8 @@ class AppServiceTests(unittest.TestCase):
             price_override,
             position_title,
             position_title_ukr,
+            search_queries_uk,
+            search_queries_ru,
         ):
             calls.append(
                 (
@@ -123,6 +127,8 @@ class AppServiceTests(unittest.TestCase):
                     price_override,
                     position_title,
                     position_title_ukr,
+                    search_queries_uk,
+                    search_queries_ru,
                 )
             )
             return str(Path(output_dir) / "import-products-3064637917.xlsx")
@@ -133,6 +139,8 @@ class AppServiceTests(unittest.TestCase):
             " 1000,00 ",
             "  Купальник жіночий  ",
             "  Купальник жіночий українською  ",
+            search_queries_uk_raw='[" купальник жіночий ", "Купальник 52", "купальник 52"]',
+            search_queries_ru_raw='[" купальник женский "]',
             output_root="output-test",
             generator=fake_generator,
         )
@@ -142,7 +150,67 @@ class AppServiceTests(unittest.TestCase):
         self.assertEqual(calls[0][4], 1000)
         self.assertEqual(calls[0][5], "Купальник жіночий")
         self.assertEqual(calls[0][6], "Купальник жіночий українською")
+        self.assertEqual(calls[0][7], ["купальник жіночий", "Купальник 52"])
+        self.assertEqual(calls[0][8], ["купальник женский"])
         self.assertEqual(result.filename, "import-products-3064637917.xlsx")
+
+    def test_empty_search_queries_fall_back_to_auto_generated_values(self):
+        calls = []
+
+        def fake_generator(
+            product_url,
+            template_path,
+            output_dir,
+            *,
+            color_id,
+            price_override,
+            position_title,
+            position_title_ukr,
+            search_queries_uk,
+            search_queries_ru,
+        ):
+            calls.append((search_queries_uk, search_queries_ru))
+            return str(Path(output_dir) / "import-products-3064637917.xlsx")
+
+        generate_from_user_input(
+            "https://modniy-shopping.com.ua/ua/p3064637917-product.html",
+            "65",
+            "1000",
+            "Купальник жіночий",
+            "Купальник жіночий",
+            search_queries_uk_raw="[]",
+            search_queries_ru_raw="",
+            output_root="output-test",
+            generator=fake_generator,
+        )
+
+        self.assertEqual(calls, [(None, None)])
+
+    def test_rejects_invalid_ukrainian_search_queries(self):
+        with self.assertRaises(InputValidationError) as context:
+            generate_from_user_input(
+                "https://modniy-shopping.com.ua/ua/p3064637917-product.html",
+                "65",
+                "1000",
+                "Купальник жіночий",
+                "Купальник жіночий",
+                search_queries_uk_raw='["' + ("а" * 51) + '"]',
+            )
+
+        self.assertEqual(context.exception.user_message, INVALID_SEARCH_QUERIES_UK_MESSAGE)
+
+    def test_rejects_invalid_russian_search_queries(self):
+        with self.assertRaises(InputValidationError) as context:
+            generate_from_user_input(
+                "https://modniy-shopping.com.ua/ua/p3064637917-product.html",
+                "65",
+                "1000",
+                "Купальник жіночий",
+                "Купальник жіночий",
+                search_queries_ru_raw="not-json",
+            )
+
+        self.assertEqual(context.exception.user_message, INVALID_SEARCH_QUERIES_RU_MESSAGE)
 
     def test_normalizes_import_price_with_zero_decimal_part(self):
         calls = []
@@ -156,6 +224,8 @@ class AppServiceTests(unittest.TestCase):
             price_override,
             position_title,
             position_title_ukr,
+            search_queries_uk,
+            search_queries_ru,
         ):
             calls.append(price_override)
             return str(Path(output_dir) / "import-products-3064637917.xlsx")
@@ -184,6 +254,8 @@ class AppServiceTests(unittest.TestCase):
             price_override,
             position_title,
             position_title_ukr,
+            search_queries_uk,
+            search_queries_ru,
         ):
             output_dirs.append(output_dir)
             return str(Path(output_dir) / "import-products-3064637917.xlsx")
@@ -221,6 +293,8 @@ class AppServiceTests(unittest.TestCase):
             price_override,
             position_title,
             position_title_ukr,
+            search_queries_uk,
+            search_queries_ru,
         ):
             raise RuntimeError("network failed")
 

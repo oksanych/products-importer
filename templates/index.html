@@ -59,18 +59,7 @@
             required
           >
 
-          <label for="position_title">Назва позиції</label>
-          <input
-            id="position_title"
-            name="position_title"
-            type="text"
-            maxlength="107"
-            placeholder="Купальник жіночий чорний"
-            value="{{ position_title }}"
-            required
-          >
-
-          <label for="position_title_ukr">Назва позиції українською</label>
+          <label for="position_title_ukr">Назва позиції (UA)</label>
           <input
             id="position_title_ukr"
             name="position_title_ukr"
@@ -80,6 +69,93 @@
             value="{{ position_title_ukr }}"
             required
           >
+
+          <label for="position_title">Назва позиції (RU)</label>
+          <input
+            id="position_title"
+            name="position_title"
+            type="text"
+            maxlength="107"
+            placeholder="Купальник женский черный"
+            value="{{ position_title }}"
+            required
+          >
+
+          <div class="tags-field">
+            <div class="tags-field__header">
+              <label class="tags-field__label" for="search_queries_uk_control">
+                Пошукові запити (UA)
+              </label>
+              <span class="tags-field__counter" data-tags-counter>0 / 1024</span>
+            </div>
+
+            <div
+              class="tags-input"
+              data-tags-input
+              data-tags-lang="uk"
+              data-tags-error-target="search_queries_uk_error"
+            >
+              <div class="tags-input__items" data-tags-list></div>
+              <input
+                id="search_queries_uk_control"
+                class="tags-input__control"
+                type="text"
+                autocomplete="off"
+                placeholder="Наприклад: купальник жіночий"
+                data-tags-control
+                aria-describedby="search_queries_uk_hint search_queries_uk_error"
+              >
+              <input
+                type="hidden"
+                name="search_queries_uk"
+                value="{{ search_queries_uk | default('[]') | e }}"
+                data-tags-value
+              >
+            </div>
+
+            <p class="tags-field__hint" id="search_queries_uk_hint">
+              Enter або кома — додати тег. Максимум 1024 символи загалом, кожне слово до 50 символів.
+            </p>
+            <p class="tags-field__error" id="search_queries_uk_error" data-tags-error hidden></p>
+          </div>
+
+          <div class="tags-field">
+            <div class="tags-field__header">
+              <label class="tags-field__label" for="search_queries_ru_control">
+                Пошукові запити (RU)
+              </label>
+              <span class="tags-field__counter" data-tags-counter>0 / 1024</span>
+            </div>
+
+            <div
+              class="tags-input"
+              data-tags-input
+              data-tags-lang="ru"
+              data-tags-error-target="search_queries_ru_error"
+            >
+              <div class="tags-input__items" data-tags-list></div>
+              <input
+                id="search_queries_ru_control"
+                class="tags-input__control"
+                type="text"
+                autocomplete="off"
+                placeholder="Например: купальник женский"
+                data-tags-control
+                aria-describedby="search_queries_ru_hint search_queries_ru_error"
+              >
+              <input
+                type="hidden"
+                name="search_queries_ru"
+                value="{{ search_queries_ru | default('[]') | e }}"
+                data-tags-value
+              >
+            </div>
+
+            <p class="tags-field__hint" id="search_queries_ru_hint">
+              Enter або кома — додати тег. Максимум 1024 символи загалом, кожне слово до 50 символів.
+            </p>
+            <p class="tags-field__error" id="search_queries_ru_error" data-tags-error hidden></p>
+          </div>
 
           <button type="submit" data-submit>Згенерувати XLSX</button>
         </form>
@@ -94,6 +170,8 @@
       const loadingButtonText = "Генерується...";
       const successMessage = "Файл згенеровано. Завантаження розпочато.";
       const fallbackErrorMessage = "Не вдалося згенерувати файл. Перевірте посилання або спробуйте інший товар.";
+      const maxSearchQueriesLength = 1024;
+      const maxSearchQueryWordLength = 50;
 
       function showMessage(text, type) {
         message.textContent = text;
@@ -133,12 +211,217 @@
         URL.revokeObjectURL(url);
       }
 
+      function normalizeTag(value) {
+        return value.trim().replace(/\s+/g, " ");
+      }
+
+      function cleanWord(word) {
+        return word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+      }
+
+      function findTooLongWord(tag) {
+        return tag
+          .split(/\s+/)
+          .map(cleanWord)
+          .find((word) => word.length > maxSearchQueryWordLength);
+      }
+
+      function joinedTags(tags) {
+        return tags.join(", ");
+      }
+
+      function parseInitialTags(value) {
+        if (!value) {
+          return [];
+        }
+
+        try {
+          const parsed = JSON.parse(value);
+          return Array.isArray(parsed)
+            ? parsed.filter((item) => typeof item === "string").map(normalizeTag).filter(Boolean)
+            : [];
+        } catch (_error) {
+          return [];
+        }
+      }
+
+      function initTagsInput(container) {
+        const list = container.querySelector("[data-tags-list]");
+        const input = container.querySelector("[data-tags-control]");
+        const hiddenInput = container.querySelector("[data-tags-value]");
+        const errorId = container.dataset.tagsErrorTarget;
+        const errorElement = errorId ? document.getElementById(errorId) : null;
+        const counterElement = container
+          .closest(".tags-field")
+          ?.querySelector("[data-tags-counter]");
+
+        if (!list || !input || !hiddenInput) {
+          return;
+        }
+
+        let tags = [];
+
+        function syncHiddenInput() {
+          hiddenInput.value = JSON.stringify(tags);
+        }
+
+        function updateCounter(nextTags = tags) {
+          if (!counterElement) {
+            return;
+          }
+
+          counterElement.textContent = `${joinedTags(nextTags).length} / ${maxSearchQueriesLength}`;
+        }
+
+        function setError(text) {
+          if (errorElement) {
+            errorElement.textContent = text;
+            errorElement.hidden = false;
+          }
+
+          container.classList.add("has-error");
+          input.setAttribute("aria-invalid", "true");
+        }
+
+        function clearError() {
+          if (errorElement) {
+            errorElement.textContent = "";
+            errorElement.hidden = true;
+          }
+
+          container.classList.remove("has-error");
+          input.removeAttribute("aria-invalid");
+        }
+
+        function render() {
+          list.innerHTML = "";
+
+          tags.forEach((tag, index) => {
+            const item = document.createElement("span");
+            item.className = "tags-input__tag";
+
+            const text = document.createElement("span");
+            text.className = "tags-input__tag-text";
+            text.textContent = tag;
+
+            const removeButton = document.createElement("button");
+            removeButton.type = "button";
+            removeButton.className = "tags-input__remove";
+            removeButton.setAttribute("aria-label", `Видалити тег: ${tag}`);
+            removeButton.textContent = "×";
+            removeButton.addEventListener("click", (event) => {
+              event.stopPropagation();
+              tags.splice(index, 1);
+              clearError();
+              render();
+              input.focus();
+            });
+
+            item.append(text, removeButton);
+            list.appendChild(item);
+          });
+
+          syncHiddenInput();
+          updateCounter();
+        }
+
+        function addTag(value) {
+          const tag = normalizeTag(value);
+
+          if (!tag) {
+            return;
+          }
+
+          const longWord = findTooLongWord(tag);
+
+          if (longWord) {
+            setError(`Слово "${longWord}" довше за 50 символів.`);
+            return;
+          }
+
+          const exists = tags.some((item) => item.toLocaleLowerCase() === tag.toLocaleLowerCase());
+
+          if (exists) {
+            input.value = "";
+            clearError();
+            return;
+          }
+
+          const nextTags = [...tags, tag];
+
+          if (joinedTags(nextTags).length > maxSearchQueriesLength) {
+            setError("Загальна довжина пошукових запитів перевищує 1024 символи.");
+            return;
+          }
+
+          tags = nextTags;
+          input.value = "";
+          clearError();
+          render();
+        }
+
+        function addFromInput() {
+          const parts = input.value.split(",").map(normalizeTag).filter(Boolean);
+          parts.forEach(addTag);
+          input.value = "";
+        }
+
+        tags = parseInitialTags(hiddenInput.value);
+        render();
+
+        container.addEventListener("click", () => {
+          input.focus();
+        });
+
+        input.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === ",") {
+            event.preventDefault();
+            addFromInput();
+            return;
+          }
+
+          if (event.key === "Backspace" && input.value === "" && tags.length > 0) {
+            tags.pop();
+            render();
+          }
+        });
+
+        input.addEventListener("blur", () => {
+          addFromInput();
+        });
+
+        input.addEventListener("input", () => {
+          clearError();
+        });
+
+        input.addEventListener("paste", (event) => {
+          const pasted = event.clipboardData.getData("text");
+
+          if (!pasted.includes(",")) {
+            return;
+          }
+
+          event.preventDefault();
+          pasted.split(",").forEach(addTag);
+        });
+
+        form.addEventListener("reset-tags", () => {
+          tags = [];
+          input.value = "";
+          clearError();
+          render();
+        });
+      }
+
+      document.querySelectorAll("[data-tags-input]").forEach(initTagsInput);
+
       function clearGeneratedFormFields() {
         form.elements.namedItem("product_url").value = "";
         form.elements.namedItem("color_id").value = "";
         form.elements.namedItem("import_price").value = "";
         form.elements.namedItem("position_title").value = "";
         form.elements.namedItem("position_title_ukr").value = "";
+        form.dispatchEvent(new Event("reset-tags"));
       }
 
       form.addEventListener("submit", async (event) => {

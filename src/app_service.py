@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from src.main import generate_import_file
 from src.normalizer.price import validate_import_price
 from src.normalizer.sku import validate_color_id
+from src.normalizer.tags import TagsValidationError, parse_tags_json
 from src.normalizer.title import (
     PositionTitleValidationError,
     validate_position_title,
@@ -25,6 +26,14 @@ INVALID_COLOR_ID_MESSAGE = "Код кольору має складатися р
 INVALID_IMPORT_PRICE_MESSAGE = "Ціна має бути цілим числом у гривнях, наприклад 1000."
 INVALID_POSITION_TITLE_MESSAGE = "Назва позиції має бути заповнена і не довша за 110 символів з урахуванням розміру."
 INVALID_POSITION_TITLE_UKR_MESSAGE = "Назва позиції українською має бути заповнена і не довша за 130 символів з урахуванням розміру."
+INVALID_SEARCH_QUERIES_UK_MESSAGE = (
+    "Пошукові запити українською мають бути до 1024 символів. "
+    "Кожне слово — до 50 символів."
+)
+INVALID_SEARCH_QUERIES_RU_MESSAGE = (
+    "Пошукові запити російською мають бути до 1024 символів. "
+    "Кожне слово — до 50 символів."
+)
 GENERATION_FAILED_MESSAGE = "Не вдалося згенерувати файл. Перевірте посилання або спробуйте інший товар."
 
 logger = logging.getLogger(__name__)
@@ -57,6 +66,8 @@ def generate_from_user_input(
     position_title: str | None,
     position_title_ukr: str | None,
     *,
+    search_queries_uk_raw: str | None = None,
+    search_queries_ru_raw: str | None = None,
     template_path: str | Path = DEFAULT_TEMPLATE_PATH,
     output_root: str | Path = DEFAULT_OUTPUT_ROOT,
     generator: Callable[..., str] | None = None,
@@ -68,6 +79,8 @@ def generate_from_user_input(
     valid_import_price = _validate_import_price_for_ui(trimmed_import_price)
     valid_position_title = _validate_position_title_for_ui(position_title)
     valid_position_title_ukr = _validate_position_title_ukr_for_ui(position_title_ukr)
+    search_queries_uk = _parse_search_queries_for_ui(search_queries_uk_raw, INVALID_SEARCH_QUERIES_UK_MESSAGE)
+    search_queries_ru = _parse_search_queries_for_ui(search_queries_ru_raw, INVALID_SEARCH_QUERIES_RU_MESSAGE)
     _validate_product_url(trimmed_url)
 
     run_dir = Path(output_root) / uuid.uuid4().hex
@@ -83,6 +96,8 @@ def generate_from_user_input(
                 price_override=valid_import_price,
                 position_title=valid_position_title,
                 position_title_ukr=valid_position_title_ukr,
+                search_queries_uk=search_queries_uk,
+                search_queries_ru=search_queries_ru,
             )
         )
     except PositionTitleValidationError as error:
@@ -126,6 +141,13 @@ def _position_title_message_for_ui(error: PositionTitleValidationError) -> str:
     if error.field == "position_title_ukr":
         return INVALID_POSITION_TITLE_UKR_MESSAGE
     return INVALID_POSITION_TITLE_MESSAGE
+
+
+def _parse_search_queries_for_ui(raw_value: str | None, message: str) -> list[str] | None:
+    try:
+        return parse_tags_json(raw_value)
+    except TagsValidationError as error:
+        raise InputValidationError(message) from error
 
 
 def _validate_product_url(product_url: str) -> None:

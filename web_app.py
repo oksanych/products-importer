@@ -36,6 +36,8 @@ def generate(
     import_price: str = Form(...),
     position_title: str = Form(...),
     position_title_ukr: str = Form(...),
+    search_queries_uk: str = Form("[]"),
+    search_queries_ru: str = Form("[]"),
 ):
     try:
         generated = generate_from_user_input(
@@ -44,6 +46,8 @@ def generate(
             import_price,
             position_title,
             position_title_ukr,
+            search_queries_uk_raw=search_queries_uk,
+            search_queries_ru_raw=search_queries_ru,
         )
     except AppServiceError as error:
         if request.headers.get("x-requested-with") == "fetch":
@@ -59,6 +63,8 @@ def generate(
             import_price=import_price,
             position_title=position_title,
             position_title_ukr=position_title_ukr,
+            search_queries_uk=search_queries_uk,
+            search_queries_ru=search_queries_ru,
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -78,6 +84,8 @@ def _render_form(
     import_price: str = "",
     position_title: str = "",
     position_title_ukr: str = "",
+    search_queries_uk: str = "[]",
+    search_queries_ru: str = "[]",
     status_code: int = status.HTTP_200_OK,
 ):
     return templates.TemplateResponse(
@@ -91,6 +99,8 @@ def _render_form(
             "import_price": import_price,
             "position_title": position_title,
             "position_title_ukr": position_title_ukr,
+            "search_queries_uk": search_queries_uk,
+            "search_queries_ru": search_queries_ru,
         },
         status_code=status_code,
     )
