@@ -144,6 +144,263 @@ class TextNormalizerTests(unittest.TestCase):
                     )
                 )
 
+    def test_search_queries_use_gsc_backed_clusters_only_when_facts_match(self):
+        product = _product(
+            name="Роздільний купальник жіночий чорний з шортами та топом",
+            description="Купальник з шортами, топом, утяжкою живота та високою посадкою.",
+            characteristics={
+                "Тип": "Роздільний купальник",
+                "Колір": "Чорний",
+                "Тип трусів": "Шорти з високою посадкою",
+                "Особливості": "Утяжка живота",
+            },
+            sizes=["50", "52", "54"],
+        )
+
+        ru = _tags(search_queries(product, "ru"))
+        uk = _tags(search_queries(product, "uk"))
+
+        self.assertIn("купальник з шортами", uk)
+        self.assertIn("купальник з топом і шортами", uk)
+        self.assertIn("купальник з утяжкою живота", uk)
+        self.assertIn("купальник з високою посадкою", uk)
+        self.assertIn("роздільний купальник з високою посадкою", uk)
+        self.assertIn("купальник з шортами великих розмірів", uk)
+        self.assertIn("купальник с шортами", ru)
+        self.assertIn("купальник с шортами и топом", ru)
+        self.assertIn("купальник с утяжкой живота", ru)
+        self.assertIn("купальник с высокой посадкой", ru)
+        self.assertIn("раздельный купальник с высокой талией", ru)
+        self.assertIn("купальник с шортами больших размеров", ru)
+
+    def test_search_queries_keep_general_shaping_separate_from_tummy_control(self):
+        product = _product(
+            name="Злитий купальник жіночий чорний великих розмірів",
+            description="Купальник, що стягує і коригує фігуру.",
+            characteristics={
+                "Тип": "Злитий купальник",
+                "Колір": "Чорний",
+            },
+            sizes=["52", "54", "56"],
+        )
+
+        ru = _tags(search_queries(product, "ru"))
+        uk = _tags(search_queries(product, "uk"))
+
+        self.assertIn("купальник з утяжкою", uk)
+        self.assertIn("стягуючий купальник", uk)
+        self.assertIn("утягуючий купальник", uk)
+        self.assertIn("купальник с утяжкой", ru)
+        self.assertIn("утягивающий купальник", ru)
+        for tag in [*ru, *uk]:
+            with self.subTest(tag=tag):
+                self.assertNotIn("живот", tag)
+
+    def test_search_queries_use_tummy_control_phrases_only_when_confirmed(self):
+        product = _product(
+            name="Злитий купальник жіночий чорний",
+            description="Суцільний купальник з утяжкою живота та tummy control.",
+            characteristics={
+                "Тип": "Злитий купальник",
+                "Особливості": "Утяжка живота",
+            },
+            sizes=["48", "50"],
+        )
+
+        ru = _tags(search_queries(product, "ru"))
+        uk = _tags(search_queries(product, "uk"))
+
+        self.assertIn("купальник з утяжкою живота", uk)
+        self.assertIn("суцільний купальник з утяжкою живота", uk)
+        self.assertIn("купальник с утяжкой живота", ru)
+        self.assertIn("слитный купальник с утяжкой живота", ru)
+
+    def test_search_queries_do_not_add_unconfirmed_feature_clusters(self):
+        product = _product(
+            name="Купальник жіночий чорний",
+            description="Класична модель без пуш ап та без кісточок.",
+            characteristics={
+                "Колір": "Чорний",
+                "Пуш-ап": "Немає",
+            },
+            sizes=["42", "44", "46"],
+        )
+
+        ru = _tags(search_queries(product, "ru"))
+        uk = _tags(search_queries(product, "uk"))
+
+        forbidden = [
+            "пуш",
+            "push",
+            "кісточ",
+            "косточ",
+            "шорт",
+            "утяж",
+            "стяг",
+            "висок",
+            "высок",
+            "батал",
+            "велики",
+            "больш",
+            "повн",
+            "полн",
+            "платт",
+            "плать",
+        ]
+        for tag in [*ru, *uk]:
+            with self.subTest(tag=tag):
+                self.assertFalse(any(token in tag for token in forbidden))
+
+    def test_search_queries_use_one_piece_synonyms_and_block_raw_typos(self):
+        product = _product(
+            name="Злитий купальник жіночий чорний великих розмірів",
+            description="Суцільний закритий купальник без пуш ап.",
+            characteristics={
+                "Тип": "Злитий купальник",
+                "Колір": "Чорний",
+            },
+            sizes=["52", "54", "56", "58", "60"],
+        )
+
+        ru = _tags(search_queries(product, "ru"))
+        uk = _tags(search_queries(product, "uk"))
+
+        self.assertIn("сдельный купальник", ru)
+        self.assertIn("цельный купальник", ru)
+        self.assertIn("закрытый купальник", ru)
+        self.assertIn("суцільний купальник", uk)
+        self.assertIn("злитий купальник", uk)
+        self.assertIn("закритий купальник", uk)
+        for tag in [*ru, *uk]:
+            with self.subTest(tag=tag):
+                self.assertNotIn("здель", tag)
+                self.assertNotIn("відряд", tag)
+                self.assertNotIn("роздель", tag)
+                self.assertNotIn("купальникк", tag)
+
+    def test_search_queries_do_not_treat_closed_split_top_as_one_piece(self):
+        product = _product(
+            name="Роздільний купальник із закритим топом",
+            description="Купальник з високим закритим верхом.",
+            characteristics={
+                "Тип": "Роздільний купальник",
+                "Тип бюстгальтера": "Закритий топ",
+            },
+            sizes=["44", "46"],
+        )
+
+        ru = _tags(search_queries(product, "ru"))
+        uk = _tags(search_queries(product, "uk"))
+
+        self.assertIn("роздільний купальник", uk)
+        self.assertIn("раздельный купальник", ru)
+        for tag in [*ru, *uk]:
+            with self.subTest(tag=tag):
+                self.assertNotIn("суцільн", tag)
+                self.assertNotIn("злит", tag)
+                self.assertNotIn("слит", tag)
+                self.assertNotIn("сдель", tag)
+                self.assertNotIn("цельн", tag)
+
+    def test_search_queries_respect_negative_characteristic_values(self):
+        product = _product(
+            name="Купальник жіночий чорний",
+            characteristics={
+                "Колір": "Чорний",
+                "Пуш-ап": "Ні",
+                "Push-up": "Нет",
+            },
+            sizes=["44", "46"],
+        )
+
+        ru = _tags(search_queries(product, "ru"))
+        uk = _tags(search_queries(product, "uk"))
+
+        for tag in [*ru, *uk]:
+            with self.subTest(tag=tag):
+                self.assertNotIn("пуш", tag)
+                self.assertNotIn("push", tag)
+
+    def test_search_queries_do_not_claim_hard_cup_for_soft_cup_products(self):
+        product = _product(
+            name="Злитий купальник жіночий синій з м'якими чашками",
+            description="Жіночий злитий купальник з м'якими чашками.",
+            characteristics={
+                "Тип": "Злитий купальник",
+                "Колір": "Синій",
+            },
+            sizes=["48", "50", "52", "54"],
+        )
+
+        ru = _tags(search_queries(product, "ru"))
+        uk = _tags(search_queries(product, "uk"))
+
+        self.assertIn("купальник с чашками", ru)
+        self.assertIn("купальник з чашечками", uk)
+        self.assertNotIn("купальник с твердой чашкой", ru)
+        self.assertNotIn("купальник з твердою чашкою", uk)
+
+    def test_search_queries_filter_noise_and_keep_gsc_clusters_before_broad_when_trimming(self):
+        noisy_description = " ".join(
+            [
+                "купити ціна Київ Україна дроп опт шафа розетка олх дитячі мужские",
+                "купальник з шортами",
+                "утяжка живота",
+                "висока посадка",
+                "пуш ап",
+                "на кісточках",
+                "принт квіти бретелі басейн",
+            ]
+            * 12
+        )
+        product = _product(
+            name="Роздільний купальник жіночий чорний з шортами пуш ап на кісточках",
+            description=noisy_description,
+            characteristics={
+                "Тип": "Роздільний купальник",
+                "Колір": "Чорний",
+                "Тип трусів": "Шорти з високою посадкою",
+                "Тип бюстгальтера": "На кісточках",
+                "Пуш-ап": "Так",
+                "Особливості": "Утяжка живота",
+                "Візерунки і принти": "Квітковий принт",
+            },
+            sizes=["50", "52", "54", "56", "58", "60"],
+        )
+
+        for language, expected, broad in [
+            ("uk", "купальник з шортами", "купальник жіночий"),
+            ("ru", "купальник с шортами", "купальник женский"),
+        ]:
+            with self.subTest(language=language):
+                tags = _tags(search_queries(product, language))
+                joined = join_tags(tags)
+
+                self.assertLessEqual(len(joined), MAX_SEARCH_QUERIES_LENGTH)
+                self.assertIn(expected, tags)
+                self.assertIn(broad, tags)
+                self.assertLess(tags.index(expected), tags.index(broad))
+                for token in [
+                    "купити",
+                    "купить",
+                    "ціна",
+                    "цена",
+                    "київ",
+                    "киев",
+                    "україна",
+                    "украина",
+                    "дроп",
+                    "опт",
+                    "шафа",
+                    "розетка",
+                    "олх",
+                    "дитяч",
+                    "детск",
+                    "мужск",
+                    "чоловіч",
+                ]:
+                    self.assertNotIn(token, joined)
+
     def test_build_description_includes_centered_product_images_before_size_table(self):
         product = Product(
             url="https://modniy-shopping.com.ua/ua/p1-product.html",
