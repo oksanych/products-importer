@@ -39,6 +39,7 @@ class WebAppTests(unittest.TestCase):
         self.assertIn('name="search_queries_uk"', response.text)
         self.assertIn('name="search_queries_ru"', response.text)
         self.assertIn('data-tags-input', response.text)
+        self.assertIn('data-generate-search-queries-url="/search-queries/generate"', response.text)
         self.assertIn(
             f'name="position_title"\n            type="text"\n            maxlength="{POSITION_TITLE_INPUT_MAX_LENGTH}"',
             response.text,
@@ -104,8 +105,45 @@ class WebAppTests(unittest.TestCase):
         self.assertIn('input.addEventListener("input"', script)
         self.assertIn("X-Requested-With", script)
         self.assertIn("clearGeneratedFormFields", script)
+        self.assertIn("Згенерувати пошукові запити", response.text)
+        self.assertIn('data-generate-search-queries', response.text)
+        self.assertIn("replaceExistingSearchQueriesMessage", script)
+        self.assertIn("confirm(replaceExistingSearchQueriesMessage)", script)
+        self.assertIn('form.addEventListener("set-generated-tags"', script)
         self.assertIn('form.elements.namedItem("product_url").value = ""', script)
         self.assertIn('form.dispatchEvent(new Event("reset-tags"))', script)
+
+    def test_search_queries_generate_endpoint_returns_json(self):
+        with patch(
+            "web_app.generate_search_queries_for_user_input",
+            return_value={
+                "search_queries_uk": ["купальник жіночий", "купальник синій"],
+                "search_queries_ru": ["купальник женский", "купальник синий"],
+            },
+        ) as service:
+            response = self.client.post(
+                "/search-queries/generate",
+                data={"product_url": "https://modniy-shopping.com.ua/ua/p3064637917-product.html"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "search_queries_uk": ["купальник жіночий", "купальник синій"],
+                "search_queries_ru": ["купальник женский", "купальник синий"],
+            },
+        )
+        service.assert_called_once_with("https://modniy-shopping.com.ua/ua/p3064637917-product.html")
+
+    def test_search_queries_generate_endpoint_returns_wrong_domain_error(self):
+        response = self.client.post(
+            "/search-queries/generate",
+            data={"product_url": "https://example.com/product.html"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {"error": "Вставте посилання на товар з modniy-shopping.com.ua."})
 
     def test_invalid_generate_returns_400_with_html_friendly_message(self):
         response = self.client.post(
@@ -206,6 +244,17 @@ class WebAppTests(unittest.TestCase):
         client = TestClient(_production_app())
 
         response = client.post("/generate", data=_valid_generate_form())
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.headers["www-authenticate"], "Basic")
+
+    def test_production_search_queries_generate_requires_basic_auth(self):
+        client = TestClient(_production_app())
+
+        response = client.post(
+            "/search-queries/generate",
+            data={"product_url": "https://modniy-shopping.com.ua/ua/p3064637917-product.html"},
+        )
 
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.headers["www-authenticate"], "Basic")

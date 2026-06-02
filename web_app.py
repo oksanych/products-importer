@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.background import BackgroundTask
 
-from src.app_service import AppServiceError, generate_from_user_input
+from src.app_service import AppServiceError, generate_from_user_input, generate_search_queries_for_user_input
 from src.prom_contract import (
     MAX_SEARCH_QUERIES_LENGTH,
     MAX_SEARCH_QUERY_WORD_LENGTH,
@@ -113,6 +113,19 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             media_type=XLSX_MEDIA_TYPE,
             background=background,
         )
+
+    @app.post("/search-queries/generate")
+    def generate_search_queries(
+        _auth: None = Depends(require_auth),
+        product_url: str = Form(...),
+    ):
+        try:
+            return JSONResponse(generate_search_queries_for_user_input(product_url))
+        except AppServiceError as error:
+            return JSONResponse(
+                {"error": error.user_message},
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
 
     return app
 

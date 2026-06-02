@@ -1,6 +1,7 @@
 (() => {
   const form = document.querySelector("[data-form]");
   const button = document.querySelector("[data-submit]");
+  const generateSearchQueriesButton = document.querySelector("[data-generate-search-queries]");
   const message = document.querySelector("[data-message]");
 
   if (!form || !button || !message) {
@@ -11,8 +12,13 @@
   const loadingButtonText = "Генерується...";
   const successMessage = "Файл згенеровано. Завантаження розпочато.";
   const fallbackErrorMessage = "Не вдалося згенерувати файл. Перевірте посилання або спробуйте інший товар.";
+  const searchQueriesLoadingText = "Генеруються...";
+  const searchQueriesSuccessMessage = "Пошукові запити згенеровано. Можна відредагувати їх перед XLSX.";
+  const searchQueriesFallbackErrorMessage = "Не вдалося згенерувати пошукові запити. Перевірте посилання або спробуйте інший товар.";
+  const replaceExistingSearchQueriesMessage = "Поточні пошукові запити буде замінено. Продовжити?";
   const maxSearchQueriesLength = Number(form.dataset.maxSearchQueriesLength || "1024");
   const maxSearchQueryWordLength = Number(form.dataset.maxSearchQueryWordLength || "50");
+  const generateSearchQueriesUrl = form.dataset.generateSearchQueriesUrl || "/search-queries/generate";
 
   function showMessage(text, type) {
     message.textContent = text;
@@ -90,6 +96,7 @@
     const list = container.querySelector("[data-tags-list]");
     const input = container.querySelector("[data-tags-control]");
     const hiddenInput = container.querySelector("[data-tags-value]");
+    const lang = container.dataset.tagsLang;
     const errorId = container.dataset.tagsErrorTarget;
     const errorElement = errorId ? document.getElementById(errorId) : null;
     const counterElement = container
@@ -252,9 +259,41 @@
       clearError();
       render();
     });
+
+    form.addEventListener("set-generated-tags", (event) => {
+      if (!event.detail || event.detail.lang !== lang || !Array.isArray(event.detail.tags)) {
+        return;
+      }
+
+      tags = [];
+      input.value = "";
+      clearError();
+      event.detail.tags.forEach(addTag);
+      render();
+    });
   }
 
   document.querySelectorAll("[data-tags-input]").forEach(initTagsInput);
+
+  function hasExistingSearchQueries() {
+    return Array.from(form.querySelectorAll("[data-tags-value]"))
+      .some((hiddenInput) => parseInitialTags(hiddenInput.value).length > 0);
+  }
+
+  function applyGeneratedSearchQueries(payload) {
+    form.dispatchEvent(new CustomEvent("set-generated-tags", {
+      detail: {
+        lang: "uk",
+        tags: payload.search_queries_uk || []
+      }
+    }));
+    form.dispatchEvent(new CustomEvent("set-generated-tags", {
+      detail: {
+        lang: "ru",
+        tags: payload.search_queries_ru || []
+      }
+    }));
+  }
 
   function clearGeneratedFormFields() {
     form.elements.namedItem("product_url").value = "";
@@ -263,6 +302,62 @@
     form.elements.namedItem("position_title").value = "";
     form.elements.namedItem("position_title_ukr").value = "";
     form.dispatchEvent(new Event("reset-tags"));
+  }
+
+  if (generateSearchQueriesButton) {
+    const defaultGenerateSearchQueriesText = generateSearchQueriesButton.textContent;
+
+    generateSearchQueriesButton.addEventListener("click", async () => {
+      hideMessage();
+
+      if (hasExistingSearchQueries() && !confirm(replaceExistingSearchQueriesMessage)) {
+        return;
+      }
+
+      const productUrl = form.elements.namedItem("product_url").value.trim();
+      if (!productUrl) {
+        showMessage("Вставте посилання на товар перед генерацією пошукових запитів.", "error");
+        return;
+      }
+
+      generateSearchQueriesButton.disabled = true;
+      generateSearchQueriesButton.textContent = searchQueriesLoadingText;
+
+      try {
+        const data = new FormData();
+        data.append("product_url", productUrl);
+
+        const response = await fetch(generateSearchQueriesUrl, {
+          method: "POST",
+          body: data,
+          headers: {
+            "X-Requested-With": "fetch"
+          }
+        });
+
+        if (!response.ok) {
+          let errorMessage = searchQueriesFallbackErrorMessage;
+          try {
+            const payload = await response.json();
+            if (payload.error) {
+              errorMessage = payload.error;
+            }
+          } catch (_error) {
+            errorMessage = searchQueriesFallbackErrorMessage;
+          }
+          showMessage(errorMessage, "error");
+          return;
+        }
+
+        applyGeneratedSearchQueries(await response.json());
+        showMessage(searchQueriesSuccessMessage, "success");
+      } catch (_error) {
+        showMessage(searchQueriesFallbackErrorMessage, "error");
+      } finally {
+        generateSearchQueriesButton.disabled = false;
+        generateSearchQueriesButton.textContent = defaultGenerateSearchQueriesText;
+      }
+    });
   }
 
   form.addEventListener("submit", async (event) => {

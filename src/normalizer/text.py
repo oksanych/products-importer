@@ -6,6 +6,7 @@ import re
 from urllib.parse import urlparse
 
 from src.models.product import Product
+from src.normalizer.search_keywords import search_queries as build_search_queries
 
 
 UK_RU_REPLACEMENTS = {
@@ -28,7 +29,6 @@ UK_RU_REPLACEMENTS = {
     "на": "на",
     "сатин": "сатин",
 }
-
 
 def base_title(product: Product) -> str:
     title = remove_service_model_code(product.name, product.brand, product.sku)
@@ -65,32 +65,7 @@ def build_description(product: Product, language: str) -> str:
 
 
 def search_queries(product: Product, language: str) -> str:
-    sizes = [item.ua_size for item in product.size_table]
-    color = product.characteristics.get("Колір", "")
-    if language == "ru":
-        color = translate_uk_to_ru(color).lower()
-        queries = [
-            "купальник женский",
-            "женский купальник",
-            "купальник больших размеров",
-            "купальник для бассейна",
-        ]
-        if "Танкіні" in product.name:
-            queries.append("танкини женский")
-    else:
-        queries = [
-            "купальник жіночий",
-            "жіночий купальник",
-            "купальник великих розмірів",
-            "купальник для басейну",
-        ]
-        if "Танкіні" in product.name:
-            queries.append("танкіні жіночий")
-    if color:
-        queries.append(f"купальник {color}")
-    for size in sizes:
-        queries.append(f"купальник {size}")
-    return ", ".join(dict.fromkeys(queries))
+    return build_search_queries(product, language)
 
 
 def remove_service_model_code(text: str, brand: str, sku: str) -> str:

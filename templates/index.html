@@ -29,6 +29,7 @@
           data-form
           data-max-search-queries-length="{{ max_search_queries_length }}"
           data-max-search-query-word-length="{{ max_search_query_word_length }}"
+          data-generate-search-queries-url="/search-queries/generate"
         >
           <label for="product_url">Посилання на товар</label>
           <input
@@ -164,6 +165,10 @@
             </p>
             <p class="tags-field__error" id="search_queries_ru_error" data-tags-error hidden></p>
           </div>
+
+          <button class="secondary-action" type="button" data-generate-search-queries>
+            Згенерувати пошукові запити
+          </button>
 
           <button type="submit" data-submit>Згенерувати XLSX</button>
         </form>

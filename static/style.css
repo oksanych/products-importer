@@ -264,6 +264,18 @@ button:hover {
   background: var(--accent-strong);
 }
 
+button.secondary-action {
+  border: 1px solid var(--accent);
+  background: #ffffff;
+  color: var(--accent);
+}
+
+button.secondary-action:hover {
+  border-color: var(--accent-strong);
+  background: var(--success-bg);
+  color: var(--accent-strong);
+}
+
 button:disabled {
   cursor: wait;
   opacity: 0.75;
