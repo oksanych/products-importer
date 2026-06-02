@@ -13,7 +13,9 @@ from src.app_service import (
     GenerationError,
     InputValidationError,
     generate_from_user_input,
+    generate_search_queries_for_user_input,
 )
+from src.models.product import Product, SizeVariant
 
 
 class AppServiceTests(unittest.TestCase):
@@ -335,6 +337,53 @@ class AppServiceTests(unittest.TestCase):
                     "Купальник жіночий",
                     "Купальник жіночий",
                     generator=failing_generator,
+                )
+
+        self.assertEqual(context.exception.user_message, GENERATION_FAILED_MESSAGE)
+
+    def test_generates_search_queries_from_user_input_url(self):
+        calls = []
+
+        def fake_parser(product_url):
+            calls.append(product_url)
+            return Product(
+                url=product_url,
+                product_id="3064637917",
+                name="Роздільний купальник жіночий синій",
+                sku="25122",
+                brand="Fuba",
+                price="763.00",
+                description="Бюст з пуш ап.",
+                characteristics={"Тип": "Роздільний купальник", "Колір": "Синій"},
+                size_table=[SizeVariant("48"), SizeVariant("50")],
+            )
+
+        result = generate_search_queries_for_user_input(
+            "  https://modniy-shopping.com.ua/ua/p3064637917-product.html  ",
+            parser=fake_parser,
+        )
+
+        self.assertEqual(calls, ["https://modniy-shopping.com.ua/ua/p3064637917-product.html"])
+        self.assertIn("купальник жіночий", result["search_queries_uk"])
+        self.assertIn("купальник женский", result["search_queries_ru"])
+        self.assertIn("купальник синій", result["search_queries_uk"])
+        self.assertIn("купальник синий", result["search_queries_ru"])
+
+    def test_rejects_wrong_domain_for_search_query_generation(self):
+        with self.assertRaises(InputValidationError) as context:
+            generate_search_queries_for_user_input("https://example.com/product.html")
+
+        self.assertEqual(context.exception.user_message, WRONG_DOMAIN_MESSAGE)
+
+    def test_wraps_search_query_generation_failure_with_friendly_message(self):
+        def failing_parser(_product_url):
+            raise RuntimeError("network failed")
+
+        with self.assertLogs("src.app_service", level="ERROR"):
+            with self.assertRaises(GenerationError) as context:
+                generate_search_queries_for_user_input(
+                    "https://modniy-shopping.com.ua/ua/p3064637917-product.html",
+                    parser=failing_parser,
                 )
 
         self.assertEqual(context.exception.user_message, GENERATION_FAILED_MESSAGE)

@@ -8,14 +8,17 @@ from typing import Callable
 from urllib.parse import urlparse
 
 from src.main import generate_import_file
+from src.models.product import Product
 from src.normalizer.price import validate_import_price
 from src.normalizer.sku import validate_color_id
 from src.normalizer.tags import TagsValidationError, parse_tags_json
+from src.normalizer.text import search_queries
 from src.normalizer.title import (
     PositionTitleValidationError,
     validate_position_title,
     validate_position_title_ukr,
 )
+from src.parser.modniy_shopping import parse_product_page
 from src.prom_contract import (
     MAX_SEARCH_QUERIES_LENGTH,
     MAX_SEARCH_QUERY_WORD_LENGTH,
@@ -122,6 +125,26 @@ def generate_from_user_input(
     return GeneratedFile(path=output_path, filename=output_path.name, cleanup_dir=run_dir)
 
 
+def generate_search_queries_for_user_input(
+    product_url: str | None,
+    *,
+    parser: Callable[[str], Product] = parse_product_page,
+) -> dict[str, list[str]]:
+    trimmed_url = (product_url or "").strip()
+    _validate_product_url(trimmed_url)
+
+    try:
+        product = parser(trimmed_url)
+    except Exception as error:
+        logger.exception("Failed to generate search queries for UI request: %s", trimmed_url)
+        raise GenerationError(GENERATION_FAILED_MESSAGE) from error
+
+    return {
+        "search_queries_uk": _split_search_queries(search_queries(product, "uk")),
+        "search_queries_ru": _split_search_queries(search_queries(product, "ru")),
+    }
+
+
 def _validate_color_id_for_ui(color_id: str) -> str:
     try:
         return validate_color_id(color_id)
@@ -167,3 +190,7 @@ def _validate_product_url(product_url: str) -> None:
     parsed = urlparse(product_url)
     if parsed.scheme != "https" or parsed.hostname != ALLOWED_HOST:
         raise InputValidationError(WRONG_DOMAIN_MESSAGE)
+
+
+def _split_search_queries(value: str) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()]
