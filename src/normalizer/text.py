@@ -55,8 +55,8 @@ def build_description(product: Product, language: str) -> str:
     return "\n".join(
         part
         for part in [
-            f"<h2>{title}</h2>",
-            f"<p>{description}</p>" if description else "",
+            f"<h2>{_escape_text(title)}</h2>",
+            f"<p>{_escape_text(description)}</p>" if description else "",
             image_html,
             table,
         ]
@@ -121,11 +121,11 @@ def _size_table_html(product: Product) -> str:
     for item in product.size_table:
         rows.append(
             "<tr>"
-            f"<td>{item.ua_size}</td>"
-            f"<td>{item.intl_size or ''}</td>"
-            f"<td>{item.label_size or ''}</td>"
-            f"<td>{item.hips or ''}</td>"
-            f"<td>{item.cup or ''}</td>"
+            f"<td>{_escape_text(item.ua_size)}</td>"
+            f"<td>{_escape_text(item.intl_size or '')}</td>"
+            f"<td>{_escape_text(item.label_size or '')}</td>"
+            f"<td>{_escape_text(item.hips or '')}</td>"
+            f"<td>{_escape_text(item.cup or '')}</td>"
             "</tr>"
         )
     rows.append("</table>")
@@ -144,6 +144,10 @@ def _image_html(images: list[str], title: str) -> str:
             f'src="{escape(src, quote=True)}" /></p>'
         )
     return "\n".join(rows)
+
+
+def _escape_text(value: str) -> str:
+    return escape(value or "", quote=True)
 
 
 def _collapse(value: str) -> str:

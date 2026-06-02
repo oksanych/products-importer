@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from src.prom_contract import VARIANT_SIZE_CHARACTERISTIC
 from src.validation.validator import validate_rows
 
 
@@ -24,7 +25,7 @@ class ValidationTests(unittest.TestCase):
             "ID_Подарунків": "",
             "Супутні": "",
             "ID_Супутніх": "",
-            "_characteristics": [("Розмір жіночого одягу (UA)", "", "48")],
+            "_characteristics": [(VARIANT_SIZE_CHARACTERISTIC, "", "48")],
         }
 
     def test_accepts_valid_rows(self):

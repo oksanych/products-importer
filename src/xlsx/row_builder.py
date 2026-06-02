@@ -7,13 +7,15 @@ from src.normalizer.sku import format_product_code
 from src.normalizer.tags import join_tags
 from src.normalizer.text import build_description, search_queries
 from src.normalizer.title import position_title_for_size, position_title_ukr_for_size
-
-
-GROUP_NUMBER = 31935910
-GROUP_NAME = "Купальники"
-GROUP_IDENTIFIER = "31935910"
-SUBDIVISION_URL = "https://prom.ua/Kupalniki-zhenskie"
-SUBDIVISION_ID = "31299"
+from src.prom_contract import (
+    GROUP_IDENTIFIER,
+    GROUP_NAME,
+    GROUP_NUMBER,
+    SUBDIVISION_ID,
+    SUBDIVISION_URL,
+    VARIANT_SIZE_CHARACTERISTIC,
+)
+from src.xlsx.types import Characteristic, XlsxRow
 
 
 def numeric_crc32_group_id(product_id: str) -> int:
@@ -29,8 +31,8 @@ def build_xlsx_rows(
     price_override: int | None = None,
     search_queries_uk: list[str] | None = None,
     search_queries_ru: list[str] | None = None,
-) -> list[dict]:
-    rows = []
+) -> list[XlsxRow]:
+    rows: list[XlsxRow] = []
     group_id = numeric_crc32_group_id(product.product_id)
     images = ", ".join(product.images)
     description_uk = build_description(product, "uk")
@@ -41,7 +43,7 @@ def build_xlsx_rows(
     search_queries_uk_value = join_tags(search_queries_uk) if search_queries_uk is not None else search_queries(product, "uk")
 
     for size in product.size_table:
-        row = {
+        row: XlsxRow = {
             "_product_id": product.product_id,
             "_characteristics": build_characteristics(product, size),
             "Код_товару": product_code,
@@ -102,7 +104,7 @@ def build_xlsx_rows(
     return rows
 
 
-def build_characteristics(product: Product, size: SizeVariant) -> list[tuple[str, str, str]]:
+def build_characteristics(product: Product, size: SizeVariant) -> list[Characteristic]:
     names = [
         "Тип",
         "Колір",
@@ -117,10 +119,10 @@ def build_characteristics(product: Product, size: SizeVariant) -> list[tuple[str
         "Виробник",
         "Країна виробник",
     ]
-    characteristics: list[tuple[str, str, str]] = []
+    characteristics: list[Characteristic] = []
     for name in names:
         value = product.characteristics.get(name)
         if value:
             characteristics.append((name, "", value))
-    characteristics.append(("Розмір жіночого одягу (UA)", "", size.ua_size))
+    characteristics.append((VARIANT_SIZE_CHARACTERISTIC, "", size.ua_size))
     return characteristics[:25]

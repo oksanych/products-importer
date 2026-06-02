@@ -9,33 +9,36 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.main import generate_import_file_from_html
 from src.parser.modniy_shopping import parse_product_html
+from src.prom_contract import (
+    EXPECTED_GROUP_ROW,
+    GROUP_IDENTIFIER,
+    GROUP_NAME,
+    GROUP_NUMBER,
+    PROM_PRODUCT_COLUMN_COUNT,
+    PRODUCT_SHEET,
+    GROUP_SHEET,
+    VARIANT_SIZE_CHARACTERISTIC,
+)
 from src.xlsx.row_builder import build_xlsx_rows, numeric_crc32_group_id
 
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "fixtures"
 TEMPLATE = ROOT / "templates" / "export-template.xlsx"
-EXPECTED_GROUP = {
-    "Номер_групи": 31935910,
-    "Назва_групи": "Купальники",
-    "Назва_групи_укр": "Купальники",
-    "Ідентифікатор_групи": "31935910",
-    "Номер_батьківської_групи": None,
-    "Ідентифікатор_батьківської_групи": None,
-}
+EXPECTED_GROUP = EXPECTED_GROUP_ROW
 
 
 class XlsxContractTests(unittest.TestCase):
     def test_template_is_sanitized_for_public_repository(self):
         workbook = load_workbook(TEMPLATE, data_only=False)
 
-        self.assertEqual(workbook.sheetnames, ["Export Products Sheet", "Export Groups Sheet"])
-        product_sheet = workbook["Export Products Sheet"]
+        self.assertEqual(workbook.sheetnames, [PRODUCT_SHEET, GROUP_SHEET])
+        product_sheet = workbook[PRODUCT_SHEET]
         product_headers = [cell.value for cell in product_sheet[1]]
-        self.assertEqual(len(product_headers), 128)
+        self.assertEqual(len(product_headers), PROM_PRODUCT_COLUMN_COUNT)
         self.assertEqual(product_sheet.max_row, 1)
 
-        group_sheet = workbook["Export Groups Sheet"]
+        group_sheet = workbook[GROUP_SHEET]
         group_headers = [cell.value for cell in group_sheet[1]]
         header_to_index = {header: index + 1 for index, header in enumerate(group_headers) if header}
         self.assertEqual(group_sheet.max_row, 2)
@@ -68,9 +71,9 @@ class XlsxContractTests(unittest.TestCase):
         self.assertEqual({row["Кількість"] for row in rows}, {"3"})
         self.assertEqual({row["Оптова_ціна"] for row in rows}, {""})
         self.assertEqual({row["Мінімальне_замовлення_опт"] for row in rows}, {""})
-        self.assertEqual({row["Номер_групи"] for row in rows}, {31935910})
-        self.assertEqual({row["Назва_групи"] for row in rows}, {"Купальники"})
-        self.assertEqual({row["Ідентифікатор_групи"] for row in rows}, {"31935910"})
+        self.assertEqual({row["Номер_групи"] for row in rows}, {GROUP_NUMBER})
+        self.assertEqual({row["Назва_групи"] for row in rows}, {GROUP_NAME})
+        self.assertEqual({row["Ідентифікатор_групи"] for row in rows}, {GROUP_IDENTIFIER})
         self.assertEqual({row["Подарунки"] for row in rows}, {""})
         self.assertEqual({row["ID_Подарунків"] for row in rows}, {""})
         self.assertEqual({row["Супутні"] for row in rows}, {""})
@@ -99,7 +102,7 @@ class XlsxContractTests(unittest.TestCase):
         names_by_row = [tuple(name for name, _unit, _value in row["_characteristics"]) for row in rows]
         self.assertEqual(len(set(names_by_row)), 1)
         size_values = [
-            dict((name, value) for name, _unit, value in row["_characteristics"])["Розмір жіночого одягу (UA)"]
+            dict((name, value) for name, _unit, value in row["_characteristics"])[VARIANT_SIZE_CHARACTERISTIC]
             for row in rows
         ]
         self.assertEqual(size_values, ["48", "50", "52", "54", "56"])
@@ -180,10 +183,10 @@ class XlsxContractTests(unittest.TestCase):
             )
 
             workbook = load_workbook(output_path, data_only=False)
-            self.assertEqual(workbook.sheetnames, ["Export Products Sheet", "Export Groups Sheet"])
-            sheet = workbook["Export Products Sheet"]
+            self.assertEqual(workbook.sheetnames, [PRODUCT_SHEET, GROUP_SHEET])
+            sheet = workbook[PRODUCT_SHEET]
             headers = [cell.value for cell in sheet[1]]
-            self.assertEqual(len(headers), 128)
+            self.assertEqual(len(headers), PROM_PRODUCT_COLUMN_COUNT)
             self.assertEqual(sheet.max_row, 6)
 
             header_to_index = {header: index + 1 for index, header in enumerate(headers) if header}
@@ -205,9 +208,9 @@ class XlsxContractTests(unittest.TestCase):
                 variant_group_cell = sheet.cell(row_number, variant_group_col)
                 variant_group_values.add(variant_group_cell.value)
                 variant_group_types.add(variant_group_cell.data_type)
-                self.assertEqual(sheet.cell(row_number, group_number_col).value, 31935910)
-                self.assertEqual(sheet.cell(row_number, group_name_col).value, "Купальники")
-                self.assertEqual(sheet.cell(row_number, group_identifier_col).value, "31935910")
+                self.assertEqual(sheet.cell(row_number, group_number_col).value, GROUP_NUMBER)
+                self.assertEqual(sheet.cell(row_number, group_name_col).value, GROUP_NAME)
+                self.assertEqual(sheet.cell(row_number, group_identifier_col).value, GROUP_IDENTIFIER)
                 self.assertIsNone(sheet.cell(row_number, wholesale_col).value)
                 self.assertIsNone(sheet.cell(row_number, min_wholesale_col).value)
 
@@ -215,7 +218,7 @@ class XlsxContractTests(unittest.TestCase):
             self.assertEqual(len(variant_group_values), 1)
             self.assertEqual(variant_group_types, {"n"})
 
-            group_sheet = workbook["Export Groups Sheet"]
+            group_sheet = workbook[GROUP_SHEET]
             group_headers = [cell.value for cell in group_sheet[1]]
             group_header_to_index = {header: index + 1 for index, header in enumerate(group_headers) if header}
             self.assertEqual(group_sheet.max_row, 2)
@@ -240,31 +243,7 @@ class XlsxContractTests(unittest.TestCase):
             )
 
             workbook = load_workbook(output_path, data_only=False)
-            sheet = workbook["Export Products Sheet"]
-            headers = [cell.value for cell in sheet[1]]
-            price_col = headers.index("Ціна") + 1
-            prices = [sheet.cell(row_number, price_col).value for row_number in range(2, sheet.max_row + 1)]
-            data_types = [sheet.cell(row_number, price_col).data_type for row_number in range(2, sheet.max_row + 1)]
-
-        self.assertEqual(prices, [1000, 1000, 1000, 1000, 1000])
-        self.assertEqual(data_types, ["n", "n", "n", "n", "n"])
-
-    def test_writes_manual_price_override_as_numeric_value(self):
-        html = (FIXTURES / "modniy_2999460479.html").read_text(encoding="utf-8")
-        with tempfile.TemporaryDirectory() as tmpdir:
-            output_path = generate_import_file_from_html(
-                html,
-                "https://modniy-shopping.com.ua/ua/p2999460479-product.html",
-                template_path=str(TEMPLATE),
-                output_dir=tmpdir,
-                color_id="65",
-                price_override=1000,
-                position_title="Купальник жіночий чорний",
-                position_title_ukr="Купальник жіночий чорний",
-            )
-
-            workbook = load_workbook(output_path, data_only=False)
-            sheet = workbook["Export Products Sheet"]
+            sheet = workbook[PRODUCT_SHEET]
             headers = [cell.value for cell in sheet[1]]
             price_col = headers.index("Ціна") + 1
             prices = [sheet.cell(row_number, price_col).value for row_number in range(2, sheet.max_row + 1)]

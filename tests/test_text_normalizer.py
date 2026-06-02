@@ -60,6 +60,42 @@ class TextNormalizerTests(unittest.TestCase):
         self.assertEqual(title, "Купальник цілисний зелений 52")
         self.assertNotIn("Fuba 26069", description)
 
+    def test_build_description_escapes_dynamic_text_but_keeps_generated_html(self):
+        product = Product(
+            url="https://modniy-shopping.com.ua/ua/p1-product.html",
+            product_id="1",
+            name="Купальник <script>alert(1)</script>",
+            sku="25122",
+            brand="Fuba",
+            price="763.00",
+            description='Опис <img src=x onerror="alert(1)"> & деталі',
+            images=["https://images.prom.ua/610000001_w640_h640_product-0.jpg"],
+            size_table=[
+                SizeVariant(
+                    ua_size="48<script>",
+                    intl_size="<XL>",
+                    label_size='"48"',
+                    hips="101<104",
+                    cup="2B & 3C",
+                )
+            ],
+        )
+
+        description = build_description(product, "uk")
+
+        self.assertIn("<h2>", description)
+        self.assertIn("<p>", description)
+        self.assertIn("<table>", description)
+        self.assertIn("<td>", description)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", description)
+        self.assertIn("&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; деталі", description)
+        self.assertIn("&lt;XL&gt;", description)
+        self.assertIn("&quot;48&quot;", description)
+        self.assertIn("101&lt;104", description)
+        self.assertIn("2B &amp; 3C", description)
+        self.assertNotIn("<script>", description)
+        self.assertNotIn("<img src=x", description)
+
 
 if __name__ == "__main__":
     unittest.main()
