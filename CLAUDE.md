@@ -111,7 +111,7 @@ Search queries (`Пошукові_запити` / `Пошукові_запити
 
 **Auto-generation endpoint:** `POST /search-queries/generate` (form field: `product_url`). Returns `{"search_queries_uk": [...], "search_queries_ru": [...]}`. The UI calls this to pre-populate the tag inputs.
 
-**Engine:** `src/normalizer/search_keywords.py` detects product features into a `ProductFacts` dataclass (one-piece/split style, push-up, underwire, high-waist, shaping, colors, plus-size, etc.) by scanning name, description, and characteristics. It then assembles Prom-targeted phrases in both Ukrainian and Russian. Generated queries are automatically de-duped and trimmed to fit within `MAX_SEARCH_QUERIES_LENGTH`.
+**Engine:** spans three modules. `src/normalizer/product_facts.py` detects product features into a `ProductFacts` dataclass (one-piece/split style, push-up, underwire, high-waist, shaping, colors, plus-size, etc.) by scanning name, description, and characteristics. `src/normalizer/search_lexicon.py` holds the language data (color translations, noise-word regex, negative values). `src/normalizer/search_keywords.py` assembles Prom-targeted phrases in both Ukrainian and Russian; queries are de-duped and greedily trimmed to fit `MAX_SEARCH_QUERIES_LENGTH`. Query order is part of the output contract — it is locked byte-for-byte by `tests/test_search_keywords_characterization.py`.
 
 **Wire format:** The `search_queries_uk` / `search_queries_ru` form fields carry a **JSON array string** (e.g. `["купальник жіночий", "суцільний купальник"]`). Parsed by `src/normalizer/tags.py:parse_tags_json`. This applies to both form submissions and test fixtures.
 
