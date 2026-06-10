@@ -56,6 +56,7 @@ python3 generate_import.py "<product-url>" --from-html fixtures/modniy_306463791
 - Do not change `Ідентифікатор_товару` format without checking Prom documentation.
 - For new products, keep `Унікальний_ідентифікатор` empty.
 - Variant grouping must use one changing characteristic: `Розмір жіночого одягу (UA)`.
+- Prom column constraints (title lengths, search query limits, characteristics limit, must-be-empty columns, service-code pattern, row value defaults) live in `src/prom_contract.py` — import from there rather than hardcoding.
 - Keep local/dev UI usable without Basic Auth by default.
 - Keep production deployment safe:
   - `IMPORTER_ENV=production` must require Basic Auth credentials.

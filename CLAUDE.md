@@ -74,6 +74,10 @@ All Prom column constraints live in `src/prom_contract.py` — import from there
 - `MAX_SEARCH_QUERIES_LENGTH = 1024`, `MAX_SEARCH_QUERY_WORD_LENGTH = 50`
 - `PROM_PRODUCT_COLUMN_COUNT = 128`
 - `VARIANT_SIZE_CHARACTERISTIC = "Розмір жіночого одягу (UA)"` — the only allowed variant axis
+- `MAX_CHARACTERISTICS_PER_PRODUCT = 25`
+- Row value defaults: `PRODUCT_TYPE_RETAIL`, `DEFAULT_QUANTITY`, `AVAILABILITY_IN_STOCK`, `MEASUREMENT_UNIT`, `DEFAULT_CURRENCY`
+- `MUST_BE_EMPTY_COLUMNS` — columns that must stay empty in every row
+- `SERVICE_CODE_RE` / `SERVICE_CODE_WORD_PATTERN` — service-code detection shared by validator and text normalizer
 
 `Код_товару` format: `MS` + SKU with trailing `-digits` removed + 2-digit color ID (e.g. `MSsomesku65`). Enforced in `src/normalizer/sku.py`.
 
