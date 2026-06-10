@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 from src.prom_contract import (
     MAX_CHARACTERISTICS_PER_PRODUCT,
@@ -9,7 +9,6 @@ from src.prom_contract import (
     VARIANT_SIZE_CHARACTERISTIC,
 )
 from src.xlsx.types import XlsxRow
-
 
 REQUIRED_COLUMNS = [
     "Назва_позиції",

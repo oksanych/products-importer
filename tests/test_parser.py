@@ -8,7 +8,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.parser.modniy_shopping import FetchError, fetch_html, parse_product_html
 
-
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 

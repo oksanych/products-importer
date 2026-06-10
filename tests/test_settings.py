@@ -14,7 +14,6 @@ from src.prom_contract import (
 )
 from src.settings import AppSettings, load_settings, validate_template_path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "templates" / "export-template.xlsx"
 

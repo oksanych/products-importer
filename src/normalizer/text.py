@@ -1,15 +1,14 @@
 from __future__ import annotations
 
+import re
 from html import escape
 from posixpath import basename
-import re
 from urllib.parse import urlparse
 
 from src.models.product import Product
 from src.normalizer._text_utils import collapse_text as _collapse
 from src.normalizer.search_keywords import search_queries as build_search_queries
 from src.prom_contract import SERVICE_CODE_WORD_PATTERN
-
 
 UK_RU_REPLACEMENTS = {
     "Злитий": "Слитный",
@@ -31,6 +30,7 @@ UK_RU_REPLACEMENTS = {
     "на": "на",
     "сатин": "сатин",
 }
+
 
 def base_title(product: Product) -> str:
     title = remove_service_model_code(product.name, product.brand, product.sku)
@@ -117,8 +117,7 @@ def _image_html(images: list[str], title: str) -> str:
             continue
         alt = basename(urlparse(src).path) or title
         rows.append(
-            f'<p style="text-align:center"><img alt="{escape(alt, quote=True)}" '
-            f'src="{escape(src, quote=True)}" /></p>'
+            f'<p style="text-align:center"><img alt="{escape(alt, quote=True)}" src="{escape(src, quote=True)}" /></p>'
         )
     return "\n".join(rows)
 

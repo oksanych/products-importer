@@ -17,7 +17,6 @@ from src.prom_contract import (
 )
 from src.settings import AppSettings
 
-
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "templates" / "export-template.xlsx"
 IMPORTER_JS = ROOT / "static" / "importer.js"
@@ -38,7 +37,7 @@ class WebAppTests(unittest.TestCase):
         self.assertIn('name="position_title_ukr"', response.text)
         self.assertIn('name="search_queries_uk"', response.text)
         self.assertIn('name="search_queries_ru"', response.text)
-        self.assertIn('data-tags-input', response.text)
+        self.assertIn("data-tags-input", response.text)
         self.assertIn('data-generate-search-queries-url="/search-queries/generate"', response.text)
         self.assertIn(
             f'name="position_title"\n            type="text"\n            maxlength="{POSITION_TITLE_INPUT_MAX_LENGTH}"',
@@ -59,7 +58,9 @@ class WebAppTests(unittest.TestCase):
         self.assertIn('placeholder="Купальник жіночий чорний"', response.text)
         self.assertIn('placeholder="Купальник женский черный"', response.text)
         price_input = response.text[
-            response.text.index('name="import_price"') : response.text.index("<button", response.text.index('name="import_price"'))
+            response.text.index('name="import_price"') : response.text.index(
+                "<button", response.text.index('name="import_price"')
+            )
         ]
         self.assertNotIn("pattern=", price_input)
 
@@ -91,22 +92,22 @@ class WebAppTests(unittest.TestCase):
         self.assertIn('id="search_queries_uk_error" data-tags-error hidden', response.text)
         self.assertIn('aria-describedby="search_queries_uk_hint search_queries_uk_error"', response.text)
         self.assertIn('className = "tags-input__tag-text"', script)
-        self.assertIn('event.stopPropagation();', script)
-        self.assertIn('input.focus();', script)
+        self.assertIn("event.stopPropagation();", script)
+        self.assertIn("input.focus();", script)
         self.assertIn(r"replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu", script)
         self.assertIn(
             'setError(`Слово "${longWord}" довше за ${maxSearchQueryWordLength} символів.`);',
             script,
         )
         self.assertIn(
-            'setError(`Загальна довжина пошукових запитів перевищує ${maxSearchQueriesLength} символи.`);',
+            "setError(`Загальна довжина пошукових запитів перевищує ${maxSearchQueriesLength} символи.`);",
             script,
         )
         self.assertIn('input.addEventListener("input"', script)
         self.assertIn("X-Requested-With", script)
         self.assertIn("clearGeneratedFormFields", script)
         self.assertIn("Згенерувати пошукові запити", response.text)
-        self.assertIn('data-generate-search-queries', response.text)
+        self.assertIn("data-generate-search-queries", response.text)
         self.assertIn("replaceExistingSearchQueriesMessage", script)
         self.assertIn("confirm(replaceExistingSearchQueriesMessage)", script)
         self.assertIn('form.addEventListener("set-generated-tags"', script)
@@ -418,7 +419,7 @@ def _production_app(output_root: Optional[Path] = None, cleanup_downloads: bool 
 
 
 def _basic_auth_header(username: str, password: str) -> dict[str, str]:
-    token = b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
+    token = b64encode(f"{username}:{password}".encode()).decode("ascii")
     return {"Authorization": f"Basic {token}"}
 
 

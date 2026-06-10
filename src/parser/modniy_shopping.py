@@ -16,16 +16,12 @@ logger = logging.getLogger(__name__)
 
 
 USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/123.0 Safari/537.36"
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0 Safari/537.36"
 )
 
 _PRODUCT_ID_PATH_RE = re.compile(r"/p(\d+)-")
 _PRODUCT_ID_FALLBACK_RE = re.compile(r"\bp(\d+)\b")
-_IMAGE_URL_RE = re.compile(
-    r"https://images\.prom\.ua/(\d+)(?:_[^/\s<>]+)?_([^/\s<>]+?\.(?:jpg|jpeg|png|webp))", re.I
-)
+_IMAGE_URL_RE = re.compile(r"https://images\.prom\.ua/(\d+)(?:_[^/\s<>]+)?_([^/\s<>]+?\.(?:jpg|jpeg|png|webp))", re.I)
 _SIZE_MARKER_SPLIT_RE = re.compile(r"\bрозмір\b", re.I)
 _TITLE_SIZE_RE = re.compile(r"(?<![-\d])(?:4[0-9]|5[0-9]|6[0-9]|70)(?![-\d])")
 _COMBINED_SIZE_RE = re.compile(r"^(\d{2})\s*[-–]\s*([A-Za-zА-Яа-я0-9]+)$")
@@ -44,15 +40,11 @@ def fetch_html(url: str, timeout: int = 30, transport: httpx.BaseTransport | Non
             response.raise_for_status()
             return response.text
     except httpx.HTTPStatusError as error:
-        raise FetchError(
-            f"Failed to fetch product page: HTTP {error.response.status_code}"
-        ) from error
+        raise FetchError(f"Failed to fetch product page: HTTP {error.response.status_code}") from error
     except httpx.TimeoutException as error:
         raise FetchError("Failed to fetch product page: timed out") from error
     except httpx.RequestError as error:
-        raise FetchError(
-            f"Failed to fetch product page: {error.__class__.__name__}"
-        ) from error
+        raise FetchError(f"Failed to fetch product page: {error.__class__.__name__}") from error
 
 
 def parse_product_page(url: str) -> Product:
@@ -69,7 +61,8 @@ def parse_product_html(html: str, url: str) -> Product:
     product_id = extract_product_id(url) or _extract_product_id_from_html(doc)
     sku = _clean(product_json.get("sku")) or product_id
     brand = _extract_brand(product_json.get("brand"))
-    offers = product_json.get("offers") if isinstance(product_json.get("offers"), dict) else {}
+    raw_offers = product_json.get("offers")
+    offers = raw_offers if isinstance(raw_offers, dict) else {}
 
     characteristics = _extract_characteristics(doc)
     images = _extract_images(doc, product_json)
@@ -115,7 +108,9 @@ def _extract_product_json(doc: HtmlElement) -> dict:
 
 
 def _extract_product_id_from_html(doc: HtmlElement) -> str:
-    for value in doc.xpath('//*[@data-product-id]/@data-product-id | //*[@data-advtracking-product-id]/@data-advtracking-product-id'):
+    for value in doc.xpath(
+        "//*[@data-product-id]/@data-product-id | //*[@data-advtracking-product-id]/@data-advtracking-product-id"
+    ):
         value = _clean(value)
         if value.isdigit():
             return value
@@ -147,7 +142,7 @@ def _extract_images(doc: HtmlElement, product_json: dict) -> list[str]:
         candidates.append(image)
     elif isinstance(image, list):
         candidates.extend(str(item) for item in image)
-    candidates.extend(doc.xpath('//*[@data-cspgo-image-id]/@src'))
+    candidates.extend(doc.xpath("//*[@data-cspgo-image-id]/@src"))
     candidates.extend(doc.xpath('//a[contains(@class, "js-product-gallery-overlay")]/@href'))
 
     seen_ids: set[str] = set()

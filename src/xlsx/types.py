@@ -1,28 +1,71 @@
 from __future__ import annotations
 
-from typing import Tuple, TypedDict, Union
+from typing import TypedDict, Union
 
 CellValue = Union[str, int, None]
-Characteristic = Tuple[str, str, str]
+PriceValue = Union[str, int]
+Characteristic = tuple[str, str, str]
 
-
-class XlsxRow(TypedDict, total=False):
-    _product_id: str
-    _characteristics: list[Characteristic]
-    Код_товару: str
-    Назва_позиції: str
-    Назва_позиції_укр: str
-    Пошукові_запити: str
-    Пошукові_запити_укр: str
-    Опис: str
-    Опис_укр: str
-    Тип_товару: str
-    Ціна: str | int
-    Валюта: str
-    Посилання_зображення: str
-    Номер_групи: int
-    Назва_групи: str
-    Унікальний_ідентифікатор: str
-    Ідентифікатор_товару: str
-    Ідентифікатор_групи: str
-    ID_групи_різновидів: int
+# Functional syntax: several Prom column names ("Вага,кг", "Код_маркування_(GTIN)")
+# are not valid Python identifiers.
+XlsxRow = TypedDict(
+    "XlsxRow",
+    {
+        "_product_id": str,
+        "_characteristics": "list[Characteristic]",
+        "Код_товару": str,
+        "Назва_позиції": str,
+        "Назва_позиції_укр": str,
+        "Пошукові_запити": str,
+        "Пошукові_запити_укр": str,
+        "Опис": str,
+        "Опис_укр": str,
+        "Тип_товару": str,
+        "Ціна": PriceValue,
+        "Валюта": str,
+        "Одиниця_виміру": str,
+        "Мінімальний_обсяг_замовлення": str,
+        "Оптова_ціна": str,
+        "Мінімальне_замовлення_опт": str,
+        "Посилання_зображення": str,
+        "Наявність": str,
+        "Кількість": str,
+        "Номер_групи": int,
+        "Назва_групи": str,
+        "Посилання_підрозділу": str,
+        "Можливість_поставки": str,
+        "Термін_поставки": str,
+        "Спосіб_пакування": str,
+        "Спосіб_пакування_укр": str,
+        "Унікальний_ідентифікатор": str,
+        "Ідентифікатор_товару": str,
+        "Ідентифікатор_підрозділу": str,
+        "Ідентифікатор_групи": str,
+        "Виробник": str,
+        "Країна_виробник": str,
+        "Знижка": str,
+        "ID_групи_різновидів": int,
+        "Особисті_нотатки": str,
+        "Продукт_на_сайті": str,
+        "Термін_дії_знижки_від": str,
+        "Термін_дії_знижки_до": str,
+        "Ціна_від": str,
+        "Ярлик": str,
+        "HTML_заголовок": str,
+        "HTML_заголовок_укр": str,
+        "HTML_опис": str,
+        "HTML_опис_укр": str,
+        "Подарунки": str,
+        "Супутні": str,
+        "ID_Подарунків": str,
+        "ID_Супутніх": str,
+        "Код_маркування_(GTIN)": str,
+        "Номер_пристрою_(MPN)": str,
+        "Вага,кг": str,
+        "Ширина,см": str,
+        "Висота,см": str,
+        "Довжина,см": str,
+        "Де_знаходиться_товар": str,
+    },
+    total=False,
+)

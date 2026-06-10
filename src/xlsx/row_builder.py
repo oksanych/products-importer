@@ -48,8 +48,12 @@ def build_xlsx_rows(
     description_ru = build_description(product, "ru")
     product_code = format_product_code(product.sku, color_id)
     price = price_override if price_override is not None else product.price
-    search_queries_ru_value = join_tags(search_queries_ru) if search_queries_ru is not None else search_queries(product, "ru")
-    search_queries_uk_value = join_tags(search_queries_uk) if search_queries_uk is not None else search_queries(product, "uk")
+    search_queries_ru_value = (
+        join_tags(search_queries_ru) if search_queries_ru is not None else search_queries(product, "ru")
+    )
+    search_queries_uk_value = (
+        join_tags(search_queries_uk) if search_queries_uk is not None else search_queries(product, "uk")
+    )
 
     for size in product.size_table:
         row: XlsxRow = {

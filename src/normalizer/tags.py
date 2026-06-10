@@ -65,9 +65,7 @@ def validate_tag_words(value: str) -> None:
 
 def validate_joined_tags_length(values: list[str]) -> None:
     if len(join_tags(values)) > MAX_SEARCH_QUERIES_LENGTH:
-        raise TagsValidationError(
-            f"Search queries field is longer than {MAX_SEARCH_QUERIES_LENGTH} characters."
-        )
+        raise TagsValidationError(f"Search queries field is longer than {MAX_SEARCH_QUERIES_LENGTH} characters.")
 
 
 def join_tags(values: list[str] | None) -> str:

@@ -6,7 +6,6 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "generate_import.py"
 TEMPLATE = ROOT / "templates" / "export-template.xlsx"
@@ -20,8 +19,7 @@ class CliTests(unittest.TestCase):
             [sys.executable, str(SCRIPT), *args],
             cwd=ROOT,
             text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
         )
 
     def test_rejects_missing_color_id_with_clear_message(self):

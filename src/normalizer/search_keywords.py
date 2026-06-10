@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 
 from src.models.product import Product
 from src.normalizer._text_utils import collapse_text as _collapse
 from src.normalizer.tags import join_tags
 from src.prom_contract import MAX_SEARCH_QUERIES_LENGTH, MAX_SEARCH_QUERY_WORD_LENGTH
-
 
 COLOR_TRANSLATIONS = {
     "бежевий": "бежевый",
@@ -103,7 +102,9 @@ def _detect_facts(product: Product) -> ProductFacts:
     )
     has_hard_cup = _has_any(context, "тверда чаш", "твердою чаш", "твердой чаш", "формован", "поролон")
     has_cup = has_hard_cup or _has_any(context, "м'як", "м’якою чаш", "м'якими чаш", "м’якими чаш", "чашеч", "чашк")
-    has_big_bust = _has_large_cup(product) or _has_any(context, "великі груди", "великі груді", "большую груд", "большая груд")
+    has_big_bust = _has_large_cup(product) or _has_any(
+        context, "великі груди", "великі груді", "большую груд", "большая груд"
+    )
     return ProductFacts(
         context=context,
         colors_uk=_detect_colors(product, context),
@@ -242,7 +243,14 @@ def _add_uk_cluster_queries(queries: list[str], facts: ProductFacts) -> None:
             if facts.has_one_piece:
                 queries.append("суцільний купальник з утяжкою живота")
     if facts.has_high_waist:
-        queries.extend(["купальник з високою талією", "купальник з високою посадкою", "купальник жіночий з високою посадкою", "купальник з високими трусиками"])
+        queries.extend(
+            [
+                "купальник з високою талією",
+                "купальник з високою посадкою",
+                "купальник жіночий з високою посадкою",
+                "купальник з високими трусиками",
+            ]
+        )
         if facts.has_split:
             queries.append("роздільний купальник з високою посадкою")
     if facts.has_swim_dress:
@@ -256,9 +264,24 @@ def _add_uk_cluster_queries(queries: list[str], facts: ProductFacts) -> None:
     if facts.has_mayka:
         queries.append("купальник з майкою")
     if facts.has_one_piece:
-        queries.extend(["суцільний купальник", "злитий купальник", "закритий купальник", "купальник жіночий суцільний", "жіночий суцільний купальник"])
+        queries.extend(
+            [
+                "суцільний купальник",
+                "злитий купальник",
+                "закритий купальник",
+                "купальник жіночий суцільний",
+                "жіночий суцільний купальник",
+            ]
+        )
     if facts.has_split:
-        queries.extend(["роздільний купальник", "купальник роздільний", "купальник жіночий роздільний", "жіночий купальник роздільний"])
+        queries.extend(
+            [
+                "роздільний купальник",
+                "купальник роздільний",
+                "купальник жіночий роздільний",
+                "жіночий купальник роздільний",
+            ]
+        )
     if facts.has_bikini:
         queries.extend(["купальник жіночий бікіні", "бікіні"])
     if facts.has_bando:
@@ -277,7 +300,9 @@ def _add_uk_cluster_queries(queries: list[str], facts: ProductFacts) -> None:
 
 def _add_ru_cluster_queries(queries: list[str], facts: ProductFacts) -> None:
     if facts.has_shorts:
-        queries.extend(["купальник с шортами", "купальник с шортами и топом", "купальник шорты и топ", "купальник топ с шортами"])
+        queries.extend(
+            ["купальник с шортами", "купальник с шортами и топом", "купальник шорты и топ", "купальник топ с шортами"]
+        )
         if facts.has_mayka:
             queries.append("купальник с майкой и шортами")
         if facts.has_split:
@@ -297,7 +322,14 @@ def _add_ru_cluster_queries(queries: list[str], facts: ProductFacts) -> None:
             if facts.has_one_piece:
                 queries.append("слитный купальник с утяжкой живота")
     if facts.has_high_waist:
-        queries.extend(["купальник с высокой талией", "купальник с высокой посадкой", "купальник с завышенной талией", "купальник с высокими трусиками"])
+        queries.extend(
+            [
+                "купальник с высокой талией",
+                "купальник с высокой посадкой",
+                "купальник с завышенной талией",
+                "купальник с высокими трусиками",
+            ]
+        )
         if facts.has_split:
             queries.append("раздельный купальник с высокой талией")
     if facts.has_swim_dress:
@@ -313,9 +345,24 @@ def _add_ru_cluster_queries(queries: list[str], facts: ProductFacts) -> None:
     if facts.has_mayka and facts.has_shorts:
         queries.append("купальник майка и шорты")
     if facts.has_one_piece:
-        queries.extend(["слитный купальник", "сдельный купальник", "цельный купальник", "закрытый купальник", "женский слитный купальник"])
+        queries.extend(
+            [
+                "слитный купальник",
+                "сдельный купальник",
+                "цельный купальник",
+                "закрытый купальник",
+                "женский слитный купальник",
+            ]
+        )
     if facts.has_split:
-        queries.extend(["раздельный купальник", "купальник раздельный", "купальник женский раздельный", "женский раздельный купальник"])
+        queries.extend(
+            [
+                "раздельный купальник",
+                "купальник раздельный",
+                "купальник женский раздельный",
+                "женский раздельный купальник",
+            ]
+        )
     if facts.has_bikini:
         queries.extend(["купальник женский бикини", "бикини"])
     if facts.has_bando:
@@ -333,7 +380,17 @@ def _add_ru_cluster_queries(queries: list[str], facts: ProductFacts) -> None:
 def _add_uk_plus_size_queries(queries: list[str], facts: ProductFacts) -> None:
     if not facts.has_big_sizes:
         return
-    queries.extend(["купальник великого розміру", "купальники великих розмірів", "жіночий купальник великого розміру", "жіночі купальники великих розмірів", "купальник великих розмірів", "купальник батал", "купальники батал"])
+    queries.extend(
+        [
+            "купальник великого розміру",
+            "купальники великих розмірів",
+            "жіночий купальник великого розміру",
+            "жіночі купальники великих розмірів",
+            "купальник великих розмірів",
+            "купальник батал",
+            "купальники батал",
+        ]
+    )
     if facts.has_big_bust:
         queries.append("купальник на великі груди")
     if facts.allow_full_wording:
@@ -343,7 +400,18 @@ def _add_uk_plus_size_queries(queries: list[str], facts: ProductFacts) -> None:
 def _add_ru_plus_size_queries(queries: list[str], facts: ProductFacts) -> None:
     if not facts.has_big_sizes:
         return
-    queries.extend(["купальник большого размера", "купальник больших размеров", "купальники больших размеров", "женский купальник большого размера", "женские купальники больших размеров", "купальник батал", "купальники батал", "купальники батального размера"])
+    queries.extend(
+        [
+            "купальник большого размера",
+            "купальник больших размеров",
+            "купальники больших размеров",
+            "женский купальник большого размера",
+            "женские купальники больших размеров",
+            "купальник батал",
+            "купальники батал",
+            "купальники батального размера",
+        ]
+    )
     if facts.has_big_bust:
         queries.append("купальник на большую грудь")
     if facts.allow_full_wording:
@@ -354,7 +422,9 @@ def _add_uk_color_queries(queries: list[str], facts: ProductFacts) -> None:
     for color in facts.colors_uk:
         queries.extend([f"купальник {color}", f"{color} купальник"])
         if facts.has_one_piece:
-            queries.extend([f"{color} суцільний купальник", f"суцільний {color} купальник", f"жіночий суцільний купальник {color}"])
+            queries.extend(
+                [f"{color} суцільний купальник", f"суцільний {color} купальник", f"жіночий суцільний купальник {color}"]
+            )
             if facts.has_big_sizes:
                 queries.append(f"суцільний {color} купальник великого розміру")
             if facts.allow_full_wording:
@@ -370,7 +440,9 @@ def _add_ru_color_queries(queries: list[str], facts: ProductFacts) -> None:
         color = COLOR_TRANSLATIONS.get(color_uk, color_uk)
         queries.extend([f"купальник {color}", f"{color} купальник"])
         if facts.has_one_piece:
-            queries.extend([f"{color} слитный купальник", f"слитный {color} купальник", f"женский слитный {color} купальник"])
+            queries.extend(
+                [f"{color} слитный купальник", f"слитный {color} купальник", f"женский слитный {color} купальник"]
+            )
             if facts.has_big_sizes:
                 queries.append(f"слитный {color} купальник большого размера")
             if facts.allow_full_wording:
