@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import re
 
 from src.models.product import Product
+from src.normalizer._text_utils import collapse_text as _collapse
 from src.normalizer.tags import join_tags
 from src.prom_contract import MAX_SEARCH_QUERIES_LENGTH, MAX_SEARCH_QUERY_WORD_LENGTH
 
@@ -560,10 +561,4 @@ def _clean_query(query: str) -> str:
     value = _collapse(query).lower()
     if not value or NOISE_RE.search(value):
         return ""
-    return value
-
-
-def _collapse(value: str) -> str:
-    value = re.sub(r"\s+", " ", value or "").strip()
-    value = re.sub(r"\s+([,.;:!?])", r"\1", value)
     return value

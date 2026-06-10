@@ -1,9 +1,13 @@
 from __future__ import annotations
 
-import re
 from typing import Sequence
 
-from src.prom_contract import VARIANT_SIZE_CHARACTERISTIC
+from src.prom_contract import (
+    MAX_CHARACTERISTICS_PER_PRODUCT,
+    MUST_BE_EMPTY_COLUMNS,
+    SERVICE_CODE_RE,
+    VARIANT_SIZE_CHARACTERISTIC,
+)
 from src.xlsx.types import XlsxRow
 
 
@@ -45,7 +49,7 @@ def _validate_required_fields(row: XlsxRow, row_index: int) -> None:
 
 
 def _validate_empty_columns(row: XlsxRow, row_index: int) -> None:
-    for column in ["Оптова_ціна", "Мінімальне_замовлення_опт", "Подарунки", "ID_Подарунків", "Супутні", "ID_Супутніх"]:
+    for column in MUST_BE_EMPTY_COLUMNS:
         if row.get(column):
             raise ValueError(f"Row {row_index}: {column} should be empty")
 
@@ -61,16 +65,15 @@ def _validate_variant_group_id(row: XlsxRow, row_index: int) -> None:
 
 def _validate_forbidden_terms(row: XlsxRow, row_index: int) -> None:
     columns = ["Назва_позиції", "Назва_позиції_укр", "Пошукові_запити", "Пошукові_запити_укр", "Опис", "Опис_укр"]
-    pattern = re.compile(r"\b[A-ZА-ЯІЇЄҐ][A-Za-zА-Яа-яІіЇїЄєҐґ]+\s+\d{4,}(?:-\d+)?\b")
     for column in columns:
         value = str(row.get(column) or "")
-        if pattern.search(value):
+        if SERVICE_CODE_RE.search(value):
             raise ValueError(f"Row {row_index}: service code found in {column}")
 
 
 def _validate_characteristics(row: XlsxRow, row_index: int, char_names_by_group: dict[str, tuple[str, ...]]) -> None:
     characteristics = row.get("_characteristics") or []
-    if len(characteristics) > 25:
+    if len(characteristics) > MAX_CHARACTERISTICS_PER_PRODUCT:
         raise ValueError(f"Row {row_index}: too many characteristics")
     names = tuple(name for name, _unit, _value in characteristics)
     if VARIANT_SIZE_CHARACTERISTIC not in names:

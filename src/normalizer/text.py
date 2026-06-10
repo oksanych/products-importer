@@ -6,7 +6,9 @@ import re
 from urllib.parse import urlparse
 
 from src.models.product import Product
+from src.normalizer._text_utils import collapse_text as _collapse
 from src.normalizer.search_keywords import search_queries as build_search_queries
+from src.prom_contract import SERVICE_CODE_WORD_PATTERN
 
 
 UK_RU_REPLACEMENTS = {
@@ -75,7 +77,7 @@ def remove_service_model_code(text: str, brand: str, sku: str) -> str:
     if sku:
         base_sku = re.sub(r"-\d+$", "", str(sku).strip())
         sku_pattern = rf"{re.escape(base_sku)}(?:-\d+)?"
-        result = re.sub(rf"\b[A-ZА-ЯІЇЄҐ][A-Za-zА-Яа-яІіЇїЄєҐґ]+\s+{sku_pattern}\b", "", result)
+        result = re.sub(rf"\b{SERVICE_CODE_WORD_PATTERN}\s+{sku_pattern}\b", "", result)
     return _collapse(result)
 
 
@@ -123,9 +125,3 @@ def _image_html(images: list[str], title: str) -> str:
 
 def _escape_text(value: str) -> str:
     return escape(value or "", quote=True)
-
-
-def _collapse(value: str) -> str:
-    value = re.sub(r"\s+", " ", value or "").strip()
-    value = re.sub(r"\s+([,.;:!?])", r"\1", value)
-    return value

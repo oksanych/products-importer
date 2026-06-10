@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 PRODUCT_SHEET = "Export Products Sheet"
 GROUP_SHEET = "Export Groups Sheet"
 REQUIRED_PROM_SHEETS = {
@@ -33,3 +35,25 @@ POSITION_TITLE_UKR_INPUT_MAX_LENGTH = POSITION_TITLE_UKR_MAX_LENGTH - POSITION_T
 
 MAX_SEARCH_QUERIES_LENGTH = 1024
 MAX_SEARCH_QUERY_WORD_LENGTH = 50
+
+MAX_CHARACTERISTICS_PER_PRODUCT = 25
+
+PRODUCT_TYPE_RETAIL = "r"
+DEFAULT_QUANTITY = "3"
+AVAILABILITY_IN_STOCK = "+"
+MEASUREMENT_UNIT = "шт."
+DEFAULT_CURRENCY = "UAH"
+
+MUST_BE_EMPTY_COLUMNS = (
+    "Оптова_ціна",
+    "Мінімальне_замовлення_опт",
+    "Подарунки",
+    "ID_Подарунків",
+    "Супутні",
+    "ID_Супутніх",
+)
+
+# Service codes look like "Brand 12345" or "Brand 12345-6" and must never
+# leak into titles, descriptions, or search queries.
+SERVICE_CODE_WORD_PATTERN = r"[A-ZА-ЯІЇЄҐ][A-Za-zА-Яа-яІіЇїЄєҐґ]+"
+SERVICE_CODE_RE = re.compile(rf"\b{SERVICE_CODE_WORD_PATTERN}\s+\d{{4,}}(?:-\d+)?\b")
