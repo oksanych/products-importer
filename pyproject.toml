@@ -13,3 +13,35 @@ dependencies = [
     "python-multipart>=0.0.9,<1",
     "httpx>=0.27,<1",
 ]
+
+# Dev tools live here only — requirements.txt feeds the Render production build.
+[dependency-groups]
+dev = [
+    "ruff>=0.8,<1",
+    "mypy>=1.13,<2",
+]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# B008: Depends() in defaults is the FastAPI idiom.
+# UP045: FastAPI evaluates dependency annotations at runtime — PEP 604 unions break on 3.9.
+"web_app.py" = ["B008", "UP045"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+
+[tool.mypy]
+python_version = "3.9"
+files = ["src", "web_app.py", "generate_import.py", "run_ui.py"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+# Third-party sources use 3.10+ syntax that fails to parse under python_version 3.9;
+# we only type-check first-party code.
+no_site_packages = true
