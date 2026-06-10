@@ -22,6 +22,14 @@ Run tests:
 python3 -m unittest discover -s tests -v
 ```
 
+Lint, format check, and type check (dev tools install via `uv sync`):
+
+```bash
+ruff check .
+ruff format --check .
+mypy
+```
+
 Generate from a live URL:
 
 ```bash

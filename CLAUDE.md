@@ -11,6 +11,11 @@ python3 -m unittest discover -s tests -v
 # Run a single test file
 python3 -m unittest tests.test_parser -v
 
+# Lint, format check, type check (dev tools install via `uv sync`)
+ruff check .
+ruff format --check .
+mypy
+
 # Start the local UI (auto-reload on *.py, *.html, *.css — NOT *.js, hard-refresh for JS changes)
 python3 run_ui.py
 
