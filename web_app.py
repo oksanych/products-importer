@@ -22,7 +22,6 @@ from src.prom_contract import (
 )
 from src.settings import AppSettings, load_settings
 
-
 BASE_DIR = Path(__file__).resolve().parent
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 

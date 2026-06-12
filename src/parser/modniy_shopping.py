@@ -1,20 +1,32 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from html import unescape
+from typing import Callable
 
 import httpx
 from lxml import html as lxml_html
+from lxml.html import HtmlElement
 
 from src.models.product import Product, SizeVariant
 
+logger = logging.getLogger(__name__)
+
 
 USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/123.0 Safari/537.36"
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0 Safari/537.36"
 )
+
+_PRODUCT_ID_PATH_RE = re.compile(r"/p(\d+)-")
+_PRODUCT_ID_FALLBACK_RE = re.compile(r"\bp(\d+)\b")
+_IMAGE_URL_RE = re.compile(r"https://images\.prom\.ua/(\d+)(?:_[^/\s<>]+)?_([^/\s<>]+?\.(?:jpg|jpeg|png|webp))", re.I)
+_SIZE_MARKER_SPLIT_RE = re.compile(r"\bрозмір\b", re.I)
+_TITLE_SIZE_RE = re.compile(r"(?<![-\d])(?:4[0-9]|5[0-9]|6[0-9]|70)(?![-\d])")
+_COMBINED_SIZE_RE = re.compile(r"^(\d{2})\s*[-–]\s*([A-Za-zА-Яа-я0-9]+)$")
+_PLAIN_SIZE_RE = re.compile(r"^\d{2}$")
+_WHITESPACE_RE = re.compile(r"\s+")
 
 
 class FetchError(RuntimeError):
@@ -28,15 +40,11 @@ def fetch_html(url: str, timeout: int = 30, transport: httpx.BaseTransport | Non
             response.raise_for_status()
             return response.text
     except httpx.HTTPStatusError as error:
-        raise FetchError(
-            f"Failed to fetch product page: HTTP {error.response.status_code}"
-        ) from error
+        raise FetchError(f"Failed to fetch product page: HTTP {error.response.status_code}") from error
     except httpx.TimeoutException as error:
         raise FetchError("Failed to fetch product page: timed out") from error
     except httpx.RequestError as error:
-        raise FetchError(
-            f"Failed to fetch product page: {error.__class__.__name__}"
-        ) from error
+        raise FetchError(f"Failed to fetch product page: {error.__class__.__name__}") from error
 
 
 def parse_product_page(url: str) -> Product:
@@ -53,7 +61,8 @@ def parse_product_html(html: str, url: str) -> Product:
     product_id = extract_product_id(url) or _extract_product_id_from_html(doc)
     sku = _clean(product_json.get("sku")) or product_id
     brand = _extract_brand(product_json.get("brand"))
-    offers = product_json.get("offers") if isinstance(product_json.get("offers"), dict) else {}
+    raw_offers = product_json.get("offers")
+    offers = raw_offers if isinstance(raw_offers, dict) else {}
 
     characteristics = _extract_characteristics(doc)
     images = _extract_images(doc, product_json)
@@ -79,26 +88,29 @@ def parse_product_html(html: str, url: str) -> Product:
 
 
 def extract_product_id(url: str) -> str:
-    match = re.search(r"/p(\d+)-", url)
+    match = _PRODUCT_ID_PATH_RE.search(url)
     if match:
         return match.group(1)
-    match = re.search(r"\bp(\d+)\b", url)
+    match = _PRODUCT_ID_FALLBACK_RE.search(url)
     return match.group(1) if match else ""
 
 
-def _extract_product_json(doc) -> dict:
+def _extract_product_json(doc: HtmlElement) -> dict:
     for script in doc.xpath('//script[@type="application/ld+json"]/text()'):
         try:
             data = json.loads(script)
         except json.JSONDecodeError:
+            logger.warning("Skipping malformed JSON-LD script block")
             continue
         if isinstance(data, dict) and data.get("@type") == "Product":
             return data
     return {}
 
 
-def _extract_product_id_from_html(doc) -> str:
-    for value in doc.xpath('//*[@data-product-id]/@data-product-id | //*[@data-advtracking-product-id]/@data-advtracking-product-id'):
+def _extract_product_id_from_html(doc: HtmlElement) -> str:
+    for value in doc.xpath(
+        "//*[@data-product-id]/@data-product-id | //*[@data-advtracking-product-id]/@data-advtracking-product-id"
+    ):
         value = _clean(value)
         if value.isdigit():
             return value
@@ -111,7 +123,7 @@ def _extract_brand(raw_brand) -> str:
     return _clean(raw_brand)
 
 
-def _extract_characteristics(doc) -> dict[str, str]:
+def _extract_characteristics(doc: HtmlElement) -> dict[str, str]:
     result: dict[str, str] = {}
     rows = doc.xpath('//table[@data-qaid="characteristics_block"]//tr[@data-qaid="attribute_item"]')
     for row in rows:
@@ -122,7 +134,7 @@ def _extract_characteristics(doc) -> dict[str, str]:
     return result
 
 
-def _extract_images(doc, product_json: dict) -> list[str]:
+def _extract_images(doc: HtmlElement, product_json: dict) -> list[str]:
     candidates: list[str] = []
     candidates.extend(doc.xpath('//meta[@property="og:image"]/@content'))
     image = product_json.get("image")
@@ -130,7 +142,7 @@ def _extract_images(doc, product_json: dict) -> list[str]:
         candidates.append(image)
     elif isinstance(image, list):
         candidates.extend(str(item) for item in image)
-    candidates.extend(doc.xpath('//*[@data-cspgo-image-id]/@src'))
+    candidates.extend(doc.xpath("//*[@data-cspgo-image-id]/@src"))
     candidates.extend(doc.xpath('//a[contains(@class, "js-product-gallery-overlay")]/@href'))
 
     seen_ids: set[str] = set()
@@ -149,13 +161,13 @@ def _extract_images(doc, product_json: dict) -> list[str]:
 
 def _normalize_image_url(value: str) -> str:
     value = unescape(value or "")
-    match = re.search(r"https://images\.prom\.ua/(\d+)(?:_[^/\s<>]+)?_([^/\s<>]+?\.(?:jpg|jpeg|png|webp))", value, re.I)
+    match = _IMAGE_URL_RE.search(value)
     if not match:
         return ""
     return f"https://images.prom.ua/{match.group(1)}_w640_h640_{match.group(2)}"
 
 
-def _extract_size_table(doc) -> list[SizeVariant]:
+def _extract_size_table(doc: HtmlElement) -> list[SizeVariant]:
     for table in doc.xpath('//table[not(@data-qaid="characteristics_block")]'):
         rows = _table_rows(table)
         parsed = _parse_size_rows(rows)
@@ -164,7 +176,7 @@ def _extract_size_table(doc) -> list[SizeVariant]:
     return []
 
 
-def _table_rows(table) -> list[list[str]]:
+def _table_rows(table: HtmlElement) -> list[list[str]]:
     rows: list[list[str]] = []
     for tr in table.xpath(".//tr"):
         cells = [_clean(" ".join(cell.xpath(".//text()"))) for cell in tr.xpath("./th|./td")]
@@ -250,18 +262,18 @@ def _parse_vertical_size_rows(rows: list[list[str]]) -> list[SizeVariant]:
 
 
 def _sizes_from_title(title: str) -> list[SizeVariant]:
-    before_marker = re.split(r"\bрозмір\b", title, maxsplit=1, flags=re.I)[0]
-    matches = re.findall(r"(?<![-\d])(?:4[0-9]|5[0-9]|6[0-9]|70)(?![-\d])", before_marker)
+    before_marker = _SIZE_MARKER_SPLIT_RE.split(title, maxsplit=1)[0]
+    matches = _TITLE_SIZE_RE.findall(before_marker)
     unique = list(dict.fromkeys(matches))
     return [SizeVariant(ua_size=size) for size in unique]
 
 
 def _parse_combined_size(value: str) -> tuple[str, str | None]:
     value = _clean(value)
-    match = re.match(r"^(\d{2})\s*[-–]\s*([A-Za-zА-Яа-я0-9]+)$", value)
+    match = _COMBINED_SIZE_RE.match(value)
     if match:
         return match.group(1), _normalize_latin_x(match.group(2).upper())
-    if re.match(r"^\d{2}$", value):
+    if _PLAIN_SIZE_RE.match(value):
         return value, None
     return "", None
 
@@ -270,14 +282,14 @@ def _normalize_latin_x(value: str) -> str:
     return value.replace("Х", "X")
 
 
-def _find_row(rows: list[list[str]], predicate) -> list[str] | None:
+def _find_row(rows: list[list[str]], predicate: Callable[[str], bool]) -> list[str] | None:
     for row in rows:
         if row and predicate(row[0]):
             return row
     return None
 
 
-def _find_col(row: list[str], predicate) -> int | None:
+def _find_col(row: list[str], predicate: Callable[[str], bool]) -> int | None:
     for index, cell in enumerate(row):
         if predicate(cell):
             return index
@@ -310,5 +322,5 @@ def _is_cup_label(value: str) -> bool:
     return "чаш" in value or "груд" in value
 
 
-def _clean(value) -> str:
-    return re.sub(r"\s+", " ", str(value or "").replace("\xa0", " ")).strip()
+def _clean(value: object) -> str:
+    return _WHITESPACE_RE.sub(" ", str(value or "").replace("\xa0", " ")).strip()

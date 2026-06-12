@@ -1,7 +1,7 @@
 from unittest import TestCase
 
-from src.prom_contract import MAX_SEARCH_QUERIES_LENGTH, MAX_SEARCH_QUERY_WORD_LENGTH
 from src.normalizer.tags import TagsValidationError, join_tags, parse_tags_json, sanitize_tags
+from src.prom_contract import MAX_SEARCH_QUERIES_LENGTH, MAX_SEARCH_QUERY_WORD_LENGTH
 
 
 class TagsTests(TestCase):

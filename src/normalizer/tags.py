@@ -58,12 +58,14 @@ def validate_tag_words(value: str) -> None:
     for word in value.split():
         cleaned = re.sub(r"^[\W_]+|[\W_]+$", "", word, flags=re.UNICODE)
         if len(cleaned) > MAX_SEARCH_QUERY_WORD_LENGTH:
-            raise TagsValidationError("Each search query word must be 50 characters or shorter.")
+            raise TagsValidationError(
+                f"Each search query word must be {MAX_SEARCH_QUERY_WORD_LENGTH} characters or shorter."
+            )
 
 
 def validate_joined_tags_length(values: list[str]) -> None:
     if len(join_tags(values)) > MAX_SEARCH_QUERIES_LENGTH:
-        raise TagsValidationError("Search queries field is longer than 1024 characters.")
+        raise TagsValidationError(f"Search queries field is longer than {MAX_SEARCH_QUERIES_LENGTH} characters.")
 
 
 def join_tags(values: list[str] | None) -> str:

@@ -26,7 +26,6 @@ from src.prom_contract import (
     POSITION_TITLE_UKR_MAX_LENGTH,
 )
 
-
 ALLOWED_HOST = "modniy-shopping.com.ua"
 DEFAULT_TEMPLATE_PATH = Path("templates/export-template.xlsx")
 DEFAULT_OUTPUT_ROOT = Path("output/generated-files/ui-runs")
@@ -34,8 +33,7 @@ WRONG_DOMAIN_MESSAGE = "Вставте посилання на товар з mod
 INVALID_COLOR_ID_MESSAGE = "Код кольору має складатися рівно з 2 цифр, наприклад 65."
 INVALID_IMPORT_PRICE_MESSAGE = "Ціна має бути цілим числом у гривнях, наприклад 1000."
 INVALID_POSITION_TITLE_MESSAGE = (
-    f"Назва позиції має бути заповнена і не довша за {POSITION_TITLE_MAX_LENGTH} символів "
-    "з урахуванням розміру."
+    f"Назва позиції має бути заповнена і не довша за {POSITION_TITLE_MAX_LENGTH} символів з урахуванням розміру."
 )
 INVALID_POSITION_TITLE_UKR_MESSAGE = (
     f"Назва позиції українською має бути заповнена і не довша за {POSITION_TITLE_UKR_MAX_LENGTH} символів "

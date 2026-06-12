@@ -14,13 +14,12 @@ from src.prom_contract import (
     GROUP_IDENTIFIER,
     GROUP_NAME,
     GROUP_NUMBER,
-    PROM_PRODUCT_COLUMN_COUNT,
-    PRODUCT_SHEET,
     GROUP_SHEET,
+    PRODUCT_SHEET,
+    PROM_PRODUCT_COLUMN_COUNT,
     VARIANT_SIZE_CHARACTERISTIC,
 )
 from src.xlsx.row_builder import build_xlsx_rows, numeric_crc32_group_id
-
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "fixtures"
@@ -42,10 +41,7 @@ class XlsxContractTests(unittest.TestCase):
         group_headers = [cell.value for cell in group_sheet[1]]
         header_to_index = {header: index + 1 for index, header in enumerate(group_headers) if header}
         self.assertEqual(group_sheet.max_row, 2)
-        actual_group = {
-            header: group_sheet.cell(2, header_to_index[header]).value
-            for header in EXPECTED_GROUP
-        }
+        actual_group = {header: group_sheet.cell(2, header_to_index[header]).value for header in EXPECTED_GROUP}
         self.assertEqual(actual_group, EXPECTED_GROUP)
 
     def test_builds_rows_with_prom_variant_contract(self):
@@ -78,20 +74,26 @@ class XlsxContractTests(unittest.TestCase):
         self.assertEqual({row["ID_Подарунків"] for row in rows}, {""})
         self.assertEqual({row["Супутні"] for row in rows}, {""})
         self.assertEqual({row["ID_Супутніх"] for row in rows}, {""})
-        self.assertEqual([row["Назва_позиції"] for row in rows], [
-            "Купальник жіночий чорний 48",
-            "Купальник жіночий чорний 50",
-            "Купальник жіночий чорний 52",
-            "Купальник жіночий чорний 54",
-            "Купальник жіночий чорний 56",
-        ])
-        self.assertEqual([row["Назва_позиції_укр"] for row in rows], [
-            "Купальник жіночий чорний 48",
-            "Купальник жіночий чорний 50",
-            "Купальник жіночий чорний 52",
-            "Купальник жіночий чорний 54",
-            "Купальник жіночий чорний 56",
-        ])
+        self.assertEqual(
+            [row["Назва_позиції"] for row in rows],
+            [
+                "Купальник жіночий чорний 48",
+                "Купальник жіночий чорний 50",
+                "Купальник жіночий чорний 52",
+                "Купальник жіночий чорний 54",
+                "Купальник жіночий чорний 56",
+            ],
+        )
+        self.assertEqual(
+            [row["Назва_позиції_укр"] for row in rows],
+            [
+                "Купальник жіночий чорний 48",
+                "Купальник жіночий чорний 50",
+                "Купальник жіночий чорний 52",
+                "Купальник жіночий чорний 54",
+                "Купальник жіночий чорний 56",
+            ],
+        )
         self.assertEqual(rows[0]["Опис"].count("<img"), len(product.images))
         self.assertEqual(rows[0]["Опис_укр"].count("<img"), len(product.images))
         self.assertIn('<p style="text-align:center"><img', rows[0]["Опис"])
@@ -223,8 +225,7 @@ class XlsxContractTests(unittest.TestCase):
             group_header_to_index = {header: index + 1 for index, header in enumerate(group_headers) if header}
             self.assertEqual(group_sheet.max_row, 2)
             generated_group = {
-                header: group_sheet.cell(2, group_header_to_index[header]).value
-                for header in EXPECTED_GROUP
+                header: group_sheet.cell(2, group_header_to_index[header]).value for header in EXPECTED_GROUP
             }
             self.assertEqual(generated_group, EXPECTED_GROUP)
 

@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import re
 
-
-COLOR_PARAMETER_ERROR = "Check color parameter: --color-id is required and must be exactly 2 digits, for example --color-id 65"
+COLOR_PARAMETER_ERROR = (
+    "Check color parameter: --color-id is required and must be exactly 2 digits, for example --color-id 65"
+)
 
 
 def validate_color_id(value: str | None) -> str:

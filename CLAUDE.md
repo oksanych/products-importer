@@ -11,6 +11,11 @@ python3 -m unittest discover -s tests -v
 # Run a single test file
 python3 -m unittest tests.test_parser -v
 
+# Lint, format check, type check (dev tools install via `uv sync`)
+ruff check .
+ruff format --check .
+mypy
+
 # Start the local UI (auto-reload on *.py, *.html, *.css — NOT *.js, hard-refresh for JS changes)
 python3 run_ui.py
 
@@ -69,6 +74,10 @@ All Prom column constraints live in `src/prom_contract.py` — import from there
 - `MAX_SEARCH_QUERIES_LENGTH = 1024`, `MAX_SEARCH_QUERY_WORD_LENGTH = 50`
 - `PROM_PRODUCT_COLUMN_COUNT = 128`
 - `VARIANT_SIZE_CHARACTERISTIC = "Розмір жіночого одягу (UA)"` — the only allowed variant axis
+- `MAX_CHARACTERISTICS_PER_PRODUCT = 25`
+- Row value defaults: `PRODUCT_TYPE_RETAIL`, `DEFAULT_QUANTITY`, `AVAILABILITY_IN_STOCK`, `MEASUREMENT_UNIT`, `DEFAULT_CURRENCY`
+- `MUST_BE_EMPTY_COLUMNS` — columns that must stay empty in every row
+- `SERVICE_CODE_RE` / `SERVICE_CODE_WORD_PATTERN` — service-code detection shared by validator and text normalizer
 
 `Код_товару` format: `MS` + SKU with trailing `-digits` removed + 2-digit color ID (e.g. `MSsomesku65`). Enforced in `src/normalizer/sku.py`.
 
@@ -106,7 +115,7 @@ Search queries (`Пошукові_запити` / `Пошукові_запити
 
 **Auto-generation endpoint:** `POST /search-queries/generate` (form field: `product_url`). Returns `{"search_queries_uk": [...], "search_queries_ru": [...]}`. The UI calls this to pre-populate the tag inputs.
 
-**Engine:** `src/normalizer/search_keywords.py` detects product features into a `ProductFacts` dataclass (one-piece/split style, push-up, underwire, high-waist, shaping, colors, plus-size, etc.) by scanning name, description, and characteristics. It then assembles Prom-targeted phrases in both Ukrainian and Russian. Generated queries are automatically de-duped and trimmed to fit within `MAX_SEARCH_QUERIES_LENGTH`.
+**Engine:** spans three modules. `src/normalizer/product_facts.py` detects product features into a `ProductFacts` dataclass (one-piece/split style, push-up, underwire, high-waist, shaping, colors, plus-size, etc.) by scanning name, description, and characteristics. `src/normalizer/search_lexicon.py` holds the language data (color translations, noise-word regex, negative values). `src/normalizer/search_keywords.py` assembles Prom-targeted phrases in both Ukrainian and Russian; queries are de-duped and greedily trimmed to fit `MAX_SEARCH_QUERIES_LENGTH`. Query order is part of the output contract — it is locked byte-for-byte by `tests/test_search_keywords_characterization.py`.
 
 **Wire format:** The `search_queries_uk` / `search_queries_ru` form fields carry a **JSON array string** (e.g. `["купальник жіночий", "суцільний купальник"]`). Parsed by `src/normalizer/tags.py:parse_tags_json`. This applies to both form submissions and test fixtures.
 

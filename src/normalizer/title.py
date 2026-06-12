@@ -1,16 +1,15 @@
 from __future__ import annotations
 
-import re
-
+from src.normalizer._text_utils import collapse_whitespace as _collapse
 from src.prom_contract import POSITION_TITLE_MAX_LENGTH, POSITION_TITLE_UKR_MAX_LENGTH
 
 POSITION_TITLE_PARAMETER_ERROR = (
     "Check position title parameter: --position-title is required and Назва_позиції "
-    "must be 110 characters or less after appending size"
+    f"must be {POSITION_TITLE_MAX_LENGTH} characters or less after appending size"
 )
 POSITION_TITLE_UKR_PARAMETER_ERROR = (
     "Check Ukrainian position title parameter: --position-title-ukr is required and Назва_позиції_укр "
-    "must be 130 characters or less after appending size"
+    f"must be {POSITION_TITLE_UKR_MAX_LENGTH} characters or less after appending size"
 )
 
 
@@ -74,7 +73,3 @@ def _validate_title(value: str | None, *, field: str, max_length: int, error_mes
     if not normalized or len(normalized) > max_length:
         raise PositionTitleValidationError(error_message, field)
     return normalized
-
-
-def _collapse(value: str) -> str:
-    return re.sub(r"\s+", " ", value or "").strip()

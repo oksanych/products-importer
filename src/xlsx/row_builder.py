@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import zlib
 
 from src.models.product import Product, SizeVariant
@@ -8,14 +9,22 @@ from src.normalizer.tags import join_tags
 from src.normalizer.text import build_description, search_queries
 from src.normalizer.title import position_title_for_size, position_title_ukr_for_size
 from src.prom_contract import (
+    AVAILABILITY_IN_STOCK,
+    DEFAULT_CURRENCY,
+    DEFAULT_QUANTITY,
     GROUP_IDENTIFIER,
     GROUP_NAME,
     GROUP_NUMBER,
+    MAX_CHARACTERISTICS_PER_PRODUCT,
+    MEASUREMENT_UNIT,
+    PRODUCT_TYPE_RETAIL,
     SUBDIVISION_ID,
     SUBDIVISION_URL,
     VARIANT_SIZE_CHARACTERISTIC,
 )
 from src.xlsx.types import Characteristic, XlsxRow
+
+logger = logging.getLogger(__name__)
 
 
 def numeric_crc32_group_id(product_id: str) -> int:
@@ -39,8 +48,12 @@ def build_xlsx_rows(
     description_ru = build_description(product, "ru")
     product_code = format_product_code(product.sku, color_id)
     price = price_override if price_override is not None else product.price
-    search_queries_ru_value = join_tags(search_queries_ru) if search_queries_ru is not None else search_queries(product, "ru")
-    search_queries_uk_value = join_tags(search_queries_uk) if search_queries_uk is not None else search_queries(product, "uk")
+    search_queries_ru_value = (
+        join_tags(search_queries_ru) if search_queries_ru is not None else search_queries(product, "ru")
+    )
+    search_queries_uk_value = (
+        join_tags(search_queries_uk) if search_queries_uk is not None else search_queries(product, "uk")
+    )
 
     for size in product.size_table:
         row: XlsxRow = {
@@ -53,16 +66,16 @@ def build_xlsx_rows(
             "Пошукові_запити_укр": search_queries_uk_value,
             "Опис": description_ru,
             "Опис_укр": description_uk,
-            "Тип_товару": "r",
+            "Тип_товару": PRODUCT_TYPE_RETAIL,
             "Ціна": price,
-            "Валюта": product.currency or "UAH",
-            "Одиниця_виміру": "шт.",
+            "Валюта": product.currency or DEFAULT_CURRENCY,
+            "Одиниця_виміру": MEASUREMENT_UNIT,
             "Мінімальний_обсяг_замовлення": "",
             "Оптова_ціна": "",
             "Мінімальне_замовлення_опт": "",
             "Посилання_зображення": images,
-            "Наявність": "+",
-            "Кількість": "3",
+            "Наявність": AVAILABILITY_IN_STOCK,
+            "Кількість": DEFAULT_QUANTITY,
             "Номер_групи": GROUP_NUMBER,
             "Назва_групи": GROUP_NAME,
             "Посилання_підрозділу": SUBDIVISION_URL,
@@ -125,4 +138,11 @@ def build_characteristics(product: Product, size: SizeVariant) -> list[Character
         if value:
             characteristics.append((name, "", value))
     characteristics.append((VARIANT_SIZE_CHARACTERISTIC, "", size.ua_size))
-    return characteristics[:25]
+    if len(characteristics) > MAX_CHARACTERISTICS_PER_PRODUCT:
+        logger.warning(
+            "Product %s: dropping %d characteristics over the limit of %d",
+            product.product_id,
+            len(characteristics) - MAX_CHARACTERISTICS_PER_PRODUCT,
+            MAX_CHARACTERISTICS_PER_PRODUCT,
+        )
+    return characteristics[:MAX_CHARACTERISTICS_PER_PRODUCT]

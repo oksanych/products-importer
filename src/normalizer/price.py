@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-
 PRICE_PARAMETER_ERROR = (
-    "Check price parameter: --import-price is required and must be a whole UAH amount, "
-    "for example --import-price 1000"
+    "Check price parameter: --import-price is required and must be a whole UAH amount, for example --import-price 1000"
 )
 MAX_IMPORT_PRICE = 9_999_999_999
 
